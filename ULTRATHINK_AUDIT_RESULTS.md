@@ -76,15 +76,15 @@ The following files appear to be temporary or backups and should be removed:
 
 ### Phase 2: Security & Stability
 
-3. **Fix Shell Injection**: Implement a strict validator for `bsdName` (alphanumeric only) before passing to shell commands.
+1. **Fix Shell Injection**: Implement a strict validator for `bsdName` (alphanumeric only) before passing to shell commands.
 2. **Bundle Dependencies**: Compile or bundle static versions of `mke2fs` / `7z` / `grub-mkimage` inside `Resources/` instead of relying on system/Homebrew paths.
 
 ### Phase 3: Architecture
 
-5. **Decouple AppState**: Break `AppState` into smaller stores (e.g., `DeviceStore`, `ISOLibraryStore`).
+1. **Decouple AppState**: Break `AppState` into smaller stores (e.g., `DeviceStore`, `ISOLibraryStore`).
 2. **Protocol-Oriented Services**: Extract protocols (`DiskServiceProtocol`) to allow mocking `DiskService` for unit tests.
 
 ### Phase 4: Automation
 
-7. **Add CI**: Create a GitHub Action to build the scheme and run tests.
+1. **Add CI**: Create a GitHub Action to build the scheme and run tests.
 2. **Linting**: Add SwiftLint build phase to enforce style.

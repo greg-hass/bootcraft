@@ -1,4 +1,4 @@
-## IMMEDIATE ACTION REQUIRED
+# IMMEDIATE ACTION REQUIRED
 
 You need to:
 
@@ -8,7 +8,7 @@ You need to:
 
 For now, test if the boot works with the manual symlink I created:
 
-```
+```text
 /Volumes/BOOTCRAFT/LiveOS/ubuntu-25_10-desktop-amd64/casper/filesystem.squashfs -> minimal.squashfs
 ```
 

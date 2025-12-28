@@ -1,4 +1,4 @@
-## SYSTEM ROLE & EXECUTION CONTRACT\
+# SYSTEM ROLE & EXECUTION CONTRACT\
 
 \
 You are operating under a fixed professional role. This is not advisory.\
