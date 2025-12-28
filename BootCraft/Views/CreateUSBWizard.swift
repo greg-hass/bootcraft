@@ -196,7 +196,28 @@ struct CreateUSBWizard: View {
             
             await MainActor.run {
                 creationState = .copyingISOs(current: iso.name, progress: Double(copiedSize) / Double(totalSize))
-                overallProgress = 0.20 + (Double(copiedSize) / Double(totalSize) * 0.70)
+                overallProgress = 0.20 + (Double(copiedSize) / Double(totalSize) * 0.50) // Adjusted for extraction
+            }
+        }
+        
+        // Extract boot files from each ISO
+        await MainActor.run {
+            creationState = .copyingISOs(current: "Extracting boot files...", progress: 1.0)
+        }
+        
+        // Find the mount point (parent of destinationDir)
+        let mountURL = destinationDir.deletingLastPathComponent()
+        
+        for (index, iso) in isos.enumerated() {
+            let copiedISOURL = destinationDir.appendingPathComponent(iso.url.lastPathComponent)
+            if let copiedISO = try? ISOFile(url: copiedISOURL) {
+                await MainActor.run {
+                    let extractProgress = Double(index) / Double(isos.count)
+                    creationState = .copyingISOs(current: "Extracting \(iso.name)...", progress: 1.0)
+                    overallProgress = 0.70 + (extractProgress * 0.20)
+                }
+                
+                try await appState.isoService.extractISO(copiedISO, to: mountURL)
             }
         }
     }

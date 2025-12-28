@@ -1,11 +1,14 @@
 import Foundation
-import Combine
+import DiskArbitration
+import AppKit
 
 /// Service for detecting and managing USB storage devices
-class DiskService {
-    private var monitoringTask: Task<Void, Never>?
+class DiskService: DiskServiceProtocol {
+    private var session: DASession?
     private var lastKnownDevices: [USBDevice] = []
-    weak var appState: AppState?
+    weak var logger: Loggable?
+    weak var setupService: SetupServiceProtocol?
+    private var monitoringCallback: (([USBDevice]) -> Void)?
 
     deinit {
         stopMonitoring()
@@ -18,7 +21,7 @@ class DiskService {
         let output = try await runCommand("/usr/sbin/diskutil", arguments: ["list", "-plist", "external"])
         
         guard let data = output.data(using: .utf8),
-              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any],
               let allDisksAndPartitions = plist["AllDisksAndPartitions"] as? [[String: Any]] else {
             return []
         }
@@ -54,7 +57,7 @@ class DiskService {
         let output = try await runCommand("/usr/sbin/diskutil", arguments: ["info", "-plist", deviceIdentifier])
         
         guard let data = output.data(using: .utf8),
-              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
+              let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else {
             return [:]
         }
         
@@ -63,93 +66,121 @@ class DiskService {
     
     // MARK: - Device Monitoring
     
-    /// Starts monitoring for USB device changes
+    /// Starts monitoring for USB device changes using DiskArbitration
     func startMonitoring(callback: @escaping ([USBDevice]) -> Void) async {
         stopMonitoring()
+        self.monitoringCallback = callback
         
-        // Initial fetch
-        if let devices = try? await getConnectedUSBDevices() {
-            lastKnownDevices = devices
-            callback(devices)
+        // Setup DiskArbitration session
+        session = DASessionCreate(kCFAllocatorDefault)
+        guard let session = session else {
+            // Fallback to initial fetch if session creation fails
+            if let devices = try? await getConnectedUSBDevices() {
+                callback(devices)
+            }
+            return
         }
         
-        // Poll for changes every 2 seconds
-        monitoringTask = Task {
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
-                
-                if Task.isCancelled { break }
-                
-                if let devices = try? await getConnectedUSBDevices() {
-                    if devices != lastKnownDevices {
-                        lastKnownDevices = devices
-                        callback(devices)
-                    }
-                }
+        // Initial fetch
+        await refreshDevices()
+        
+        // Register callbacks
+        let context = UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
+        
+        DARegisterDiskAppearedCallback(session, nil, { disk, context in
+            let mySelf = Unmanaged<DiskService>.fromOpaque(context!).takeUnretainedValue()
+            Task { @MainActor in await mySelf.refreshDevices() }
+        }, context)
+        
+        DARegisterDiskDisappearedCallback(session, nil, { disk, context in
+            let mySelf = Unmanaged<DiskService>.fromOpaque(context!).takeUnretainedValue()
+            Task { @MainActor in await mySelf.refreshDevices() }
+        }, context)
+        
+        DARegisterDiskDescriptionChangedCallback(session, nil, nil, { disk, keys, context in
+            let mySelf = Unmanaged<DiskService>.fromOpaque(context!).takeUnretainedValue()
+            Task { @MainActor in await mySelf.refreshDevices() }
+        }, context)
+        
+        DASessionScheduleWithRunLoop(session, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
+    }
+    
+    @MainActor
+    private func refreshDevices() async {
+        if let devices = try? await getConnectedUSBDevices() {
+            if devices != lastKnownDevices {
+                lastKnownDevices = devices
+                monitoringCallback?(devices)
             }
         }
     }
     
     /// Stops monitoring for device changes
     func stopMonitoring() {
-        monitoringTask?.cancel()
-        monitoringTask = nil
+        if let session = session {
+            DASessionUnscheduleFromRunLoop(session, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
+            self.session = nil
+        }
+        monitoringCallback = nil
     }
     
     // MARK: - Disk Operations
     
     /// Unmounts all volumes on a device
     func unmountDevice(_ device: USBDevice) async throws {
-        await appState?.log("Unmounting all volumes on \(device.bsdName)...", type: .command)
-        _ = try await runPrivilegedCommand("""
-            /usr/sbin/diskutil unmountDisk \(device.bsdName)
-        """)
-        await appState?.log("Successfully unmounted \(device.bsdName)", type: .success)
+        let safeBsdName = try validateShellArgument(device.bsdName)
+        await logger?.log("Unmounting all volumes on \(safeBsdName)...", type: .command)
+        
+        let diskutilPath = setupService?.path(for: StorageConstants.Binaries.diskutil) ?? "/usr/sbin/diskutil"
+        _ = try await runPrivilegedCommand("\(diskutilPath) unmountDisk force \(safeBsdName)")
+        await logger?.log("Successfully unmounted \(safeBsdName)", type: .success)
     }
     
     /// Ejects a device safely
     func ejectDevice(_ device: USBDevice) async throws {
-        _ = try await runCommand("/usr/sbin/diskutil", arguments: ["eject", device.bsdName])
+        let safeBsdName = try validateShellArgument(device.bsdName)
+        _ = try await runCommand("/usr/sbin/diskutil", arguments: ["eject", safeBsdName])
     }
+    
     /// Formats a USB device with the BootCraft partition scheme
-    /// Creates: FAT32 EFI partition + ExFAT data partition, then installs GRUB bootloader
-    func formatDevice(_ device: USBDevice, label: String = "BOOTCRAFT") async throws {
-        await appState?.log("Starting format operation on \(device.displayName)...", type: .info)
-        await appState?.log("Warning: All data on \(device.bsdName) will be erased", type: .warning)
+    func formatDevice(_ device: USBDevice, label: String = StorageConstants.dataVolumeName) async throws {
+        let safeBsdName = try validateShellArgument(device.bsdName)
+        let safeLabel = try sanitizeLabel(label)
+        
+        await logger?.log("Starting format operation on \(device.displayName)...", type: .info)
+        await logger?.log("Warning: All data on \(safeBsdName) will be erased", type: .warning)
 
         // Combine all disk operations into a single privileged command to avoid multiple password prompts
-        await appState?.log("Preparing and formatting disk (this requires one password prompt)...", type: .command)
+        await logger?.log("Preparing and formatting disk (this requires one password prompt)...", type: .command)
         
-        // Use Ventoy-style partition layout:
-        // Partition 1: ExFAT (data - ISOs) - main partition
-        // Partition 2: FAT32 (EFI bootloader) - small partition at end
+        let path = setupService?.path(for: StorageConstants.Binaries.diskutil) ?? "/usr/sbin/diskutil"
+        let efiLabel = StorageConstants.efiVolumeName
+        
+        // Use full paths and ensure Finder doesn't interfere
         let partitionCommand = """
-            killall Finder 2>/dev/null; \
-            sleep 1; \
-            /usr/sbin/diskutil unmountDisk force \(device.bsdName); \
-            /usr/sbin/diskutil partitionDisk \(device.bsdName) MBR ExFAT \(label) R FAT32 EFI 200M
+            /usr/bin/killall Finder 2>/dev/null; \\
+            /bin/sleep 1; \\
+            \(path) unmountDisk force \(safeBsdName); \\
+            \(path) partitionDisk \(safeBsdName) MBR FAT32 \"\(safeLabel)\" R FAT32 \"\(efiLabel)\" 200M
             """
         _ = try await runPrivilegedCommand(partitionCommand)
 
         // Wait for partitions to be ready
         try? await Task.sleep(nanoseconds: 2_000_000_000)
         
-        // Note: Ideally we'd set partition 2 type to 0xEF like Ventoy, but macOS SIP blocks raw disk writes
-        // The FAT32 partition with /EFI/BOOT/BOOTX64.EFI should still be detected by UEFI firmware
-
-        await appState?.log("Partition scheme created (Ventoy-style)", type: .success)
-        await appState?.log("  - Partition 1: \(label) (ExFAT) - ISOs", type: .info)
-        await appState?.log("  - Partition 2: EFI (FAT32) - bootloader", type: .info)
+        await logger?.log("Partition scheme created", type: .success)
+        await logger?.log("  - Partition 1: \(safeLabel) (FAT32) - ISOs & extracted files", type: .info)
+        await logger?.log("  - Partition 2: \(efiLabel) (FAT32) - bootloader", type: .info)
         
-        // Install bootloader (no privileged command needed - just file copy)
+        // Install bootloader
         try await writePrebuiltEFIImage(to: device)
     }
     
     /// Installs the bootloader to the EFI partition by mounting it and copying files
     private func writePrebuiltEFIImage(to device: USBDevice) async throws {
-        await appState?.log("Installing GRUB bootloader to EFI partition...", type: .command)
+        let safeBsdName = try validateShellArgument(device.bsdName)
+        await logger?.log("Installing GRUB bootloader to EFI partition...", type: .command)
         
-        // The EFI partition should already be mounted at /Volumes/EFI after formatting
         let efiMountPath = URL(fileURLWithPath: "/Volumes/EFI")
         
         // Wait for EFI partition to be ready
@@ -163,16 +194,14 @@ class DiskService {
         }
         
         if !mounted {
-            // Try to mount it manually (diskutil mount doesn't require admin for user-owned partitions)
-            // EFI is partition 2 in Ventoy-style layout (s1=data, s2=EFI)
-            let efiPartition = "\(device.bsdName)s2"
-            await appState?.log("Mounting EFI partition \(efiPartition)...", type: .info)
+            let efiPartition = "\(safeBsdName)s2"
+            await logger?.log("Mounting EFI partition \(efiPartition)...", type: .info)
             _ = try? await runCommand("/usr/sbin/diskutil", arguments: ["mount", efiPartition])
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            try? await Task.sleep(nanoseconds: 2_000_000_000) // Longer delay for mounting
         }
         
         guard FileManager.default.fileExists(atPath: efiMountPath.path) else {
-            throw DiskError.privilegedCommandFailed(message: "Could not mount EFI partition")
+            throw DiskError.privilegedCommandFailed(message: "Could not mount EFI partition at /Volumes/EFI")
         }
         
         // Create EFI/BOOT directory
@@ -181,7 +210,7 @@ class DiskService {
         
         // Get bundled BOOTX64.EFI
         guard let bootloaderURL = Bundle.main.url(forResource: "BOOTX64", withExtension: "EFI") else {
-            throw DiskError.privilegedCommandFailed(message: "Could not find bundled BOOTX64.EFI")
+            throw DiskError.privilegedCommandFailed(message: "Could not find bundled BOOTX64.EFI in application resources")
         }
         
         // Copy bootloader
@@ -191,7 +220,35 @@ class DiskService {
         }
         try FileManager.default.copyItem(at: bootloaderURL, to: destURL)
         
-        await appState?.log("GRUB bootloader installed successfully", type: .success)
+        await logger?.log("GRUB bootloader installed successfully", type: .success)
+    }
+    
+    // MARK: - Shell Safety
+    
+    /// Validates a shell argument to prevent command injection
+    /// Ensures only safe characters (alphanumeric, dots, underscores, dashes) are present
+    private func validateShellArgument(_ arg: String) throws -> String {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: ".-_"))
+        if arg.rangeOfCharacter(from: allowed.inverted) == nil {
+            return arg
+        }
+        throw DiskError.formattingFailed(reason: "Invalid characters in disk identifier: \(arg)")
+    }
+    
+    /// Sanitizes a volume label to be safe for shell and FAT32
+    private func sanitizeLabel(_ label: String) throws -> String {
+        // FAT32 labels are restricted to 11 characters, uppercase, and specific characters
+        // But diskutil can handle more flexible names for partitionDisk if quoted, 
+        // though the final label might be truncated by the filesystem.
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: " -_"))
+        let sanitized = label.filter { 
+            String($0).rangeOfCharacter(from: allowed) != nil 
+        }
+        
+        guard !sanitized.isEmpty else { return "BOOTCRAFT" }
+        
+        // Limit to 11 chars for FAT32 compatibility if possible
+        return String(sanitized.prefix(11)).uppercased()
     }
     
     // MARK: - Command Execution
@@ -201,12 +258,17 @@ class DiskService {
         let process = Process()
         let pipe = Pipe()
         
-        // Use command as-is if it's a full path, otherwise look in /usr/bin
+        let binaryPath: String
         if command.hasPrefix("/") {
-            process.executableURL = URL(fileURLWithPath: command)
+            binaryPath = command
+        } else if let resolvedPath = setupService?.path(for: command) {
+            binaryPath = resolvedPath
         } else {
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/\(command)")
+            // Fallback for core macOS tools if search fails
+            binaryPath = "/usr/sbin/\(command)"
         }
+        
+        process.executableURL = URL(fileURLWithPath: binaryPath)
         process.arguments = arguments
         process.standardOutput = pipe
         process.standardError = pipe
@@ -225,20 +287,14 @@ class DiskService {
     }
     
     /// Runs a shell command with administrator privileges using AppleScript
-    /// Pass the full command string (can include multiple commands with && or ;)
+    /// This should ONLY be called with already sanitized fragments
     func runPrivilegedCommand(_ shellCommand: String) async throws -> String {
-        // Escape quotes for AppleScript
+        // Escape any remaining quotes for AppleScript embedding
         let escapedCommand = shellCommand.replacingOccurrences(of: "\"", with: "\\\"")
-        await appState?.log("Running: \(shellCommand.prefix(80))...", type: .command)
-        print("[DiskService] Running privileged: \(shellCommand)")
+        await logger?.log("Running: \(shellCommand.prefix(80))...", type: .command)
         
-        let script = """
-            do shell script "\(escapedCommand)" with administrator privileges
-            """
+        let script = "do shell script \"\(escapedCommand)\" with administrator privileges"
         
-        // Run on a background thread to avoid blocking the main thread
-        // Use .default QoS to match NSAppleScript's internal thread priority and avoid priority inversion
-        // Use .utility QoS to avoid priority inversion with NSAppleScript's internal threads
         return try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .utility).async {
                 var error: NSDictionary?
@@ -247,15 +303,11 @@ class DiskService {
                 
                 if let error = error {
                     let errorMessage = error["NSAppleScriptErrorMessage"] as? String ?? "Unknown error"
-                    let errorNumber = error["NSAppleScriptErrorNumber"] as? Int ?? -1
-                    print("[DiskService] Privileged command failed: \(errorMessage) (code: \(errorNumber))")
                     continuation.resume(throwing: DiskError.privilegedCommandFailed(message: errorMessage))
                     return
                 }
                 
-                let output = result?.stringValue ?? ""
-                print("[DiskService] Privileged command succeeded: \(output.prefix(100))...")
-                continuation.resume(returning: output)
+                continuation.resume(returning: result?.stringValue ?? "")
             }
         }
     }

@@ -33,6 +33,36 @@ struct ISOLibraryView: View {
     
     var body: some View {
         VStack(spacing: 0) {
+            // Folder path header
+            HStack {
+                Image(systemName: "folder")
+                    .foregroundStyle(.secondary)
+                Text("Watching: \(appState.isoFolderPath.path)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                
+                Spacer()
+                
+                Button("Change Folder") {
+                    appState.chooseISOFolder()
+                }
+                .buttonStyle(.link)
+                .font(.caption)
+                
+                Button {
+                    Task { await appState.scanISOFolder() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .buttonStyle(.plain)
+                .help("Refresh")
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+            .background(.quaternary.opacity(0.5))
+            
             // Toolbar
             HStack {
                 // Search
@@ -163,6 +193,7 @@ enum ISOSortOrder: String, CaseIterable {
 /// Empty state for ISO library
 struct EmptyISOLibraryView: View {
     @Binding var showingFilePicker: Bool
+    @EnvironmentObject private var appState: AppState
     
     var body: some View {
         VStack(spacing: 20) {
@@ -170,23 +201,33 @@ struct EmptyISOLibraryView: View {
                 .font(.system(size: 64))
                 .foregroundStyle(.secondary)
             
-            Text("No ISOs in Library")
+            Text("No ISOs Found")
                 .font(.title2)
                 .fontWeight(.semibold)
             
-            Text("Add Linux ISO files to your library to include them\nwhen creating bootable USB drives.")
+            Text("BootCraft is watching your Downloads folder for ISOs.\nChange the folder above or add ISO files manually.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
             
-            Button {
-                showingFilePicker = true
-            } label: {
-                Label("Add ISOs", systemImage: "plus.circle.fill")
+            HStack(spacing: 16) {
+                Button {
+                    appState.chooseISOFolder()
+                } label: {
+                    Label("Choose Folder", systemImage: "folder")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                
+                Button {
+                    showingFilePicker = true
+                } label: {
+                    Label("Add ISOs", systemImage: "plus.circle.fill")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
             
-            Text("or drag and drop ISO files here")
+            Text("ISOs placed in the watched folder appear automatically")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }
@@ -331,7 +372,8 @@ struct DistroIconView: View {
 
     var body: some View {
         Group {
-            if let iconName = distro.iconName {
+            if let iconName = distro.iconName,
+               let _ = NSImage(named: iconName) {
                 Image(iconName)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
@@ -344,10 +386,53 @@ struct DistroIconView: View {
     }
 
     var fallbackIcon: some View {
-        Image(systemName: "opticaldisc")
-            .resizable()
-            .aspectRatio(contentMode: .fit)
-            .foregroundStyle(.orange)
+        ZStack {
+            Circle()
+                .fill(distroColor.opacity(0.2))
+            
+            Image(systemName: distroSymbol)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .foregroundStyle(distroColor)
+                .padding(size * 0.25)
+        }
+    }
+    
+    var distroColor: Color {
+        switch distro {
+        case .ubuntu: return .orange
+        case .debian: return .red
+        case .fedora: return .blue
+        case .archlinux: return .cyan
+        case .linuxMint: return .green
+        case .manjaro: return .green
+        case .opensuse: return .green
+        case .centos: return .purple
+        case .kali: return .blue
+        case .pop_os: return .teal
+        case .elementary: return .blue
+        case .zorin: return .blue
+        case .endeavouros: return .purple
+        case .cachyos: return .teal
+        case .unknown: return .gray
+        }
+    }
+    
+    var distroSymbol: String {
+        switch distro {
+        case .ubuntu, .debian, .linuxMint, .pop_os, .elementary, .zorin:
+            return "circle.hexagongrid.fill"
+        case .fedora, .centos:
+            return "f.circle.fill"
+        case .archlinux, .endeavouros, .manjaro, .cachyos:
+            return "a.circle.fill"
+        case .kali:
+            return "shield.fill"
+        case .opensuse:
+            return "gearshape.fill"
+        case .unknown:
+            return "opticaldisc"
+        }
     }
 }
 

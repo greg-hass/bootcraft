@@ -1,8 +1,17 @@
 import SwiftUI
+import UserNotifications
+import Combine
 
 @main
 struct BootCraftApp: App {
     @StateObject private var appState = AppState()
+    
+    init() {
+        // Request notification permissions only if we have a valid bundle (prevents crash in unbundled builds)
+        if Bundle.main.bundleIdentifier != nil {
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        }
+    }
     
     var body: some Scene {
         WindowGroup {
@@ -12,6 +21,17 @@ struct BootCraftApp: App {
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1000, height: 700)
+        .commands {
+            // Custom keyboard shortcuts
+            CommandGroup(after: .sidebar) {
+                Button("Eject Selected Device") {
+                    NotificationCenter.default.post(name: .init("ejectDevice"), object: nil)
+                }
+                .keyboardShortcut("e", modifiers: .command)
+                
+                Divider()
+            }
+        }
         
         Settings {
             SettingsView()
@@ -20,41 +40,183 @@ struct BootCraftApp: App {
     }
 }
 
-/// Global application state shared across views
+/// Global application state container that orchestrates specialized stores
 @MainActor
 class AppState: ObservableObject {
+    // Specialized Stores
+    let deviceStore: DeviceStore
+    let isoStore: ISOStore
+    let loggerStore: LoggerStore
+    let operationStore: OperationStore
+    
+    // Services
+    let diskService: DiskServiceProtocol = DiskService()
+    let grubService: GRUBServiceProtocol = GRUBService()
+    let isoService: ISOServiceProtocol = ISOService()
+    let persistenceService: PersistenceServiceProtocol = PersistenceService()
+    let setupService: SetupServiceProtocol = SetupService()
+
+    // Backward Compatibility Published Properties
+    // Using simple wrappers or syncing via Combine would be ideal, 
+    // but for now we'll maintain these to avoid breaking current views.
+    
     @Published var connectedDevices: [USBDevice] = []
     @Published var selectedDevice: USBDevice?
     @Published var isoLibrary: [ISOFile] = []
-    @Published var isCreatingUSB: Bool = false
-    @Published var isFormatting: Bool = false
-    @Published var creationProgress: Double = 0
-    @Published var currentOperation: String = ""
-    @Published var errorMessage: String?
     @Published var consoleLogs: [ConsoleLog] = []
     
-    let diskService = DiskService()
-    let grubService = GRUBService()
-    let isoService = ISOService()
-    // let verificationService = BootVerificationService()
-
-    init() {
-        // Set up service references for logging
-        diskService.appState = self
-        grubService.appState = self
-        // verificationService.appState = self
-        startDeviceMonitoring()
+    @Published var extractionProgress: Double = 0
+    @Published var extractionStep: String = ""
+    @Published var isExtracting: Bool = false
+    @Published var isFormatting: Bool = false
+    @Published var currentOperation: String = ""
+    @Published var errorMessage: String?
+    
+    @Published var isoFolderPath: URL {
+        didSet {
+            isoStore.isoFolderPath = isoFolderPath
+        }
     }
     
-    func startDeviceMonitoring() {
+    // Task group to keep subscriptions alive
+    private var bag = Set<AnyCancellable>()
+
+    init() {
+        // 1. Initialize logic-heavy stores first
+        let logger = LoggerStore()
+        self.loggerStore = logger
+        self.operationStore = OperationStore()
+        
+        // 2. Load initial path for folder path property
+        if let savedPath = UserDefaults.standard.string(forKey: "isoFolderPath") {
+            self.isoFolderPath = URL(fileURLWithPath: savedPath)
+        } else {
+            self.isoFolderPath = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
+        }
+        
+        // 3. Initialize feature stores
+        self.deviceStore = DeviceStore(diskService: diskService, logger: logger)
+        self.isoStore = ISOStore(isoService: isoService, logger: logger)
+        
+        // 4. Configure Services
+        diskService.logger = logger
+        grubService.logger = logger
+        isoService.logger = logger
+        isoService.progressReporter = operationStore
+        persistenceService.logger = logger
+        persistenceService.progressReporter = operationStore
+        setupService.logger = logger
+        
+        diskService.setupService = setupService
+        isoService.setupService = setupService
+        persistenceService.setupService = setupService
+        
+        // 5. Connect the Published properties (Syncing Store -> AppState)
+        setupSync()
+        
+        // 6. Startup Tasks
+        deviceStore.startMonitoring()
+        Task {
+            try? await setupService.validateEnvironment()
+        }
+    }
+    
+    private func setupSync() {
+        deviceStore.$connectedDevices.assign(to: &$connectedDevices)
+        deviceStore.$selectedDevice.assign(to: &$selectedDevice)
+        isoStore.$isoLibrary.assign(to: &$isoLibrary)
+        loggerStore.$logs.assign(to: &$consoleLogs)
+        
+        operationStore.$isExtracting.assign(to: &$isExtracting)
+        operationStore.$extractionProgress.assign(to: &$extractionProgress)
+        operationStore.$extractionStep.assign(to: &$extractionStep)
+        operationStore.$isFormatting.assign(to: &$isFormatting)
+        operationStore.$currentOperation.assign(to: &$currentOperation)
+    }
+    
+    // Logic delegated to Stores
+    
+    func scanISOFolder() async {
+        await isoStore.scanISOFolder()
+    }
+    
+    func chooseISOFolder() {
+        isoStore.chooseISOFolder()
+    }
+    
+    func refreshDevices() async {
+        await deviceStore.refreshDevices()
+    }
+}
+
+// MARK: - Loggable Conformance (Delegating to LoggerStore)
+extension AppState: Loggable {
+    func log(_ message: String, type: ConsoleLogType) {
+        loggerStore.log(message, type: type)
+    }
+
+    func clearLogs() {
+        loggerStore.clearLogs()
+    }
+}
+
+// MARK: - ProgressReporter Conformance (Delegating to OperationStore)
+extension AppState: ProgressReporter {
+    func updateProgress(_ progress: Double, step: String) {
+        operationStore.updateProgress(progress, step: step)
+    }
+    
+    func setBusy(_ isBusy: Bool) {
+        operationStore.setBusy(isBusy)
+    }
+}
+
+// MARK: - Stores
+
+/// Store for managing console logs and application history
+@MainActor
+class LoggerStore: ObservableObject, Loggable {
+    @Published var logs: [ConsoleLog] = []
+    private let maxLogCount = 500
+    
+    func log(_ message: String, type: ConsoleLogType) {
+        let entry = ConsoleLog(message: message, type: type)
+        logs.append(entry)
+        
+        // Print to debug console
+        print("\(type.prefix) \(message)")
+        
+        // Capped buffer: Keep only the latest 500 entries
+        if logs.count > maxLogCount {
+            logs = Array(logs.suffix(maxLogCount))
+        }
+    }
+    
+    func clearLogs() {
+        logs.removeAll()
+    }
+}
+
+/// Store for managing connected USB storage devices
+@MainActor
+class DeviceStore: ObservableObject {
+    @Published var connectedDevices: [USBDevice] = []
+    @Published var selectedDevice: USBDevice?
+    
+    private let diskService: DiskServiceProtocol
+    private weak var logger: Loggable?
+    
+    init(diskService: DiskServiceProtocol, logger: Loggable?) {
+        self.diskService = diskService
+        self.logger = logger
+    }
+    
+    func startMonitoring() {
         Task {
             await diskService.startMonitoring { [weak self] devices in
                 Task { @MainActor in
                     self?.connectedDevices = devices
-                    if let selected = self?.selectedDevice,
-                       !devices.contains(where: { $0.id == selected.id }) {
-                        self?.selectedDevice = nil
-                    }
+                    self?.validateSelection(with: devices)
                 }
             }
         }
@@ -62,61 +224,90 @@ class AppState: ObservableObject {
     
     func refreshDevices() async {
         do {
-            connectedDevices = try await diskService.getConnectedUSBDevices()
+            let devices = try await diskService.getConnectedUSBDevices()
+            self.connectedDevices = devices
+            self.validateSelection(with: devices)
         } catch {
-            errorMessage = "Failed to refresh devices: \(error.localizedDescription)"
+            logger?.log("Failed to refresh devices: \(error.localizedDescription)", type: .error)
         }
     }
-
-    func log(_ message: String, type: ConsoleLogType = .info) {
-        let log = ConsoleLog(message: message, type: type)
-        consoleLogs.append(log)
-    }
-
-    func clearLogs() {
-        consoleLogs.removeAll()
+    
+    private func validateSelection(with devices: [USBDevice]) {
+        if let selected = selectedDevice,
+           !devices.contains(where: { $0.id == selected.id }) {
+            selectedDevice = nil
+        }
     }
 }
 
-/// Console log entry
-struct ConsoleLog: Identifiable {
-    let id = UUID()
-    let timestamp = Date()
-    let message: String
-    let type: ConsoleLogType
-
-    var formattedTimestamp: String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm:ss"
-        return formatter.string(from: timestamp)
+/// Store for managing the ISO library and watched folder
+@MainActor
+class ISOStore: ObservableObject {
+    @Published var isoLibrary: [ISOFile] = []
+    @Published var isoFolderPath: URL {
+        didSet {
+            UserDefaults.standard.set(isoFolderPath.path, forKey: "isoFolderPath")
+            Task { await scanISOFolder() }
+        }
+    }
+    
+    private let isoService: ISOServiceProtocol
+    private weak var logger: Loggable?
+    
+    init(isoService: ISOServiceProtocol, logger: Loggable?) {
+        self.isoService = isoService
+        self.logger = logger
+        
+        // Load saved ISO folder path or use Downloads
+        if let savedPath = UserDefaults.standard.string(forKey: "isoFolderPath") {
+            self.isoFolderPath = URL(fileURLWithPath: savedPath)
+        } else {
+            self.isoFolderPath = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
+        }
+        
+        Task {
+            await scanISOFolder()
+        }
+    }
+    
+    func scanISOFolder() async {
+        do {
+            isoLibrary = try await isoService.scanForISOs(in: isoFolderPath)
+        } catch {
+            logger?.log("Error scanning ISO folder: \(error.localizedDescription)", type: .error)
+        }
+    }
+    
+    func chooseISOFolder() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.message = "Choose a folder containing ISO files"
+        panel.prompt = "Select Folder"
+        
+        if panel.runModal() == .OK, let url = panel.url {
+            isoFolderPath = url
+        }
     }
 }
 
-/// Console log types
-enum ConsoleLogType {
-    case info
-    case success
-    case warning
-    case error
-    case command
-
-    var color: Color {
-        switch self {
-        case .info: return .primary
-        case .success: return .green
-        case .warning: return .orange
-        case .error: return .red
-        case .command: return .cyan
-        }
+/// Store for tracking long-running operations like USB creation or ISO extraction
+@MainActor
+class OperationStore: ObservableObject, ProgressReporter {
+    @Published var isExtracting: Bool = false
+    @Published var extractionProgress: Double = 0
+    @Published var extractionStep: String = ""
+    
+    @Published var isFormatting: Bool = false
+    @Published var currentOperation: String = ""
+    
+    func updateProgress(_ progress: Double, step: String) {
+        self.extractionProgress = progress
+        self.extractionStep = step
     }
-
-    var prefix: String {
-        switch self {
-        case .info: return "ℹ️"
-        case .success: return "✅"
-        case .warning: return "⚠️"
-        case .error: return "❌"
-        case .command: return "▶"
-        }
+    
+    func setBusy(_ isBusy: Bool) {
+        self.isExtracting = isBusy
     }
 }

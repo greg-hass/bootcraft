@@ -1,39 +1,39 @@
 import Foundation
 
 /// Service for installing and configuring GRUB bootloader
-class GRUBService {
-    weak var appState: AppState?
+class GRUBService: GRUBServiceProtocol {
+    weak var logger: Loggable?
 
-    // MARK: - GRUB Installation
+    // MARK: - Installation
 
     /// Sets up GRUB configuration on a formatted USB device
     /// Note: The bootloader (BOOTX64.EFI) is already installed via the pre-built EFI image
     /// - Parameter mountPoint: Mount point of the DATA partition (e.g., /Volumes/BOOTCRAFT)
     func installGRUB(to mountPoint: URL) async throws {
-        await appState?.log("Setting up GRUB configuration...", type: .info)
+        await logger?.log("Initializing GRUB configuration at \(mountPoint.path)...", type: .info)
         let fileManager = FileManager.default
 
         // Create ISO directory on the data partition
-        await appState?.log("Creating /isos directory...", type: .command)
+        await logger?.log("Creating /\(BootCraftConfiguration.isoDirectoryName) directory...", type: .command)
         let isoDir = mountPoint.appendingPathComponent(BootCraftConfiguration.isoDirectoryName)
         try fileManager.createDirectory(at: isoDir, withIntermediateDirectories: true)
 
         // Create GRUB directory structure on data partition (for grub.cfg)
-        await appState?.log("Creating GRUB directory structure...", type: .command)
-        let grubDir = mountPoint.appendingPathComponent("boot").appendingPathComponent("grub")
+        await logger?.log("Creating GRUB directory structure...", type: .command)
+        let grubDir = mountPoint.appendingPathComponent(StorageConstants.bootDirectoryName).appendingPathComponent("grub")
         try fileManager.createDirectory(at: grubDir, withIntermediateDirectories: true)
 
         // Copy bundled GRUB files (theme, background)
-        await appState?.log("Copying GRUB theme and background...", type: .info)
+        await logger?.log("Searching for ISO files and updating GRUB menu...", type: .info)
         try await copyBundledGRUBFiles(to: grubDir)
 
         // Create initial grub.cfg on data partition
-        await appState?.log("Generating boot configuration...", type: .command)
+        await logger?.log("Generating boot configuration...", type: .command)
         let configURL = grubDir.appendingPathComponent(BootCraftConfiguration.grubConfigFilename)
         let initialConfig = generateGRUBConfig(for: [], config: BootCraftConfiguration())
         try initialConfig.write(to: configURL, atomically: true, encoding: .utf8)
 
-        await appState?.log("GRUB configuration complete!", type: .success)
+        await logger?.log("GRUB configuration complete!", type: .success)
     }
 
     /// Finds the EFI partition for the given data partition mount point
@@ -58,13 +58,13 @@ class GRUBService {
 
         // Extract the base disk (e.g., disk18s2 -> disk18)
         let baseDisk = deviceId.replacingOccurrences(of: #"s\d+$"#, with: "", options: .regularExpression)
-        await appState?.log("Base disk: \(baseDisk)", type: .info)
+        await logger?.log("Base disk: \(baseDisk)", type: .info)
 
         // The EFI partition should be mounted at /Volumes/EFI (created by our format command)
         // Check if it's already mounted
         let efiMountPath = URL(fileURLWithPath: "/Volumes/EFI")
         if FileManager.default.fileExists(atPath: efiMountPath.path) {
-            await appState?.log("EFI partition found at /Volumes/EFI", type: .success)
+            await logger?.log("EFI partition found at /Volumes/EFI", type: .success)
             return efiMountPath
         }
 
@@ -97,7 +97,6 @@ class GRUBService {
                let identifier = partition["DeviceIdentifier"] as? String,
                name == "EFI" {
                 efiPartition = identifier
-                await appState?.log("Found EFI partition: \(identifier)", type: .success)
                 break
             }
         }
@@ -107,7 +106,7 @@ class GRUBService {
         }
 
         // Mount the EFI partition
-        await appState?.log("Mounting EFI partition \(efiPartition)...", type: .command)
+        await logger?.log("Mounting EFI partition \(efiPartition)...", type: .command)
         let mountTask = Process()
         mountTask.executableURL = URL(fileURLWithPath: "/usr/sbin/diskutil")
         mountTask.arguments = ["mount", efiPartition]
@@ -136,7 +135,7 @@ class GRUBService {
             throw GRUBError.installationFailed(reason: "EFI partition failed to mount")
         }
 
-        await appState?.log("EFI partition mounted at: \(mountPointStr)", type: .success)
+        await logger?.log("EFI partition mounted at: \(mountPointStr)", type: .success)
         return URL(fileURLWithPath: mountPointStr)
     }
 
@@ -201,7 +200,7 @@ class GRUBService {
             throw GRUBError.installationFailed(reason: "grub-mkstandalone failed: \(errorMsg)")
         }
 
-        await appState?.log("BOOTX64.EFI created successfully", type: .success)
+        await logger?.log("BOOTX64.EFI created successfully", type: .success)
     }
     
     /// Copies bundled GRUB files to the USB device
@@ -279,35 +278,18 @@ class GRUBService {
 
         lines.append("")
 
-        // Load video and graphics modules for modern display
-        lines.append("# Modern display configuration")
-        lines.append("insmod all_video")
-        lines.append("insmod gfxterm")
-        lines.append("insmod gfxmenu")
-        lines.append("insmod png")
-        lines.append("insmod jpeg")
-        lines.append("terminal_output gfxterm")
-        lines.append("")
-
-        // Set background image
-        lines.append("# Background image")
-        lines.append("if background_image /boot/grub/background.png; then")
-        lines.append("    set menu_color_normal=white/black")
-        lines.append("    set menu_color_highlight=black/light-cyan")
-        lines.append("    set color_normal=white/black")
-        lines.append("else")
-        lines.append("    # Fallback colors if background fails to load")
-        lines.append("    set menu_color_normal=cyan/black")
-        lines.append("    set menu_color_highlight=black/cyan")
-        lines.append("    set color_normal=white/black")
-        lines.append("fi")
+        // Text mode (fonts not available for gfxterm on standalone EFI)
+        lines.append("# Display configuration - using console (text mode)")
+        lines.append("terminal_output console")
+        lines.append("set menu_color_normal=cyan/black")
+        lines.append("set menu_color_highlight=black/cyan")
         lines.append("")
 
         lines.append("# Load required modules")
         lines.append("insmod part_gpt")
         lines.append("insmod part_msdos")
         lines.append("insmod fat")
-        lines.append("insmod exfat")
+        lines.append("insmod ntfs")
         lines.append("insmod hfsplus")
         lines.append("insmod ntfs")
         lines.append("insmod iso9660")
@@ -356,54 +338,76 @@ class GRUBService {
         return lines.joined(separator: "\n")
     }
     
-    /// Generates a GRUB menu entry for a single ISO
+    /// Generates a GRUB menu entry for a single ISO (extracted mode)
+    /// Boots from extracted kernel/initrd/squashfs instead of loopback mounting the ISO
     private func generateMenuEntry(for iso: ISOFile, index: Int) -> [String] {
         var lines: [String] = []
-        let isoPath = "/\(BootCraftConfiguration.isoDirectoryName)/\(iso.url.lastPathComponent)"
-        let bootConfig = iso.distroType.bootConfig
-
+        // Sanitize name to match extraction logic (replace dots/spaces with underscores)
+        let rawName = iso.url.deletingPathExtension().lastPathComponent
+        let isoName = rawName.replacingOccurrences(of: ".", with: "_")
+                             .replacingOccurrences(of: " ", with: "_")
+        
+        // Paths to extracted files
+        let bootDir = "/boot/\(isoName)"
+        let liveOSDir = "/LiveOS/\(isoName)"
+        let persistDir = "/persistence/\(isoName)"
+        
         // Add icon class based on distro type for visual distinction
         let distroClass = iso.distroType.displayName.lowercased().replacingOccurrences(of: " ", with: "-")
-
+        
+        // Regular boot entry
         lines.append("menuentry \"  \(iso.name)\" --class \(distroClass) --class linux {")
-        lines.append("    # Search for data partition containing ISOs")
-        lines.append("    search --no-floppy --set=isopart --label BOOTCRAFT")
-        lines.append("    set isofile=\"\(isoPath)\"")
-        lines.append("    loopback loop (\\$isopart)\\$isofile")
-
-        // Different boot methods for different distros
-        switch iso.distroType {
-        case .fedora, .centos:
-            // Fedora/CentOS need special handling
-            lines.append("    linux (loop)\(bootConfig.kernelPath) \(bootConfig.bootParams) iso-scan/filename=\\$isofile quiet")
-            lines.append("    initrd (loop)\(bootConfig.initrdPath)")
-
-        case .archlinux, .endeavouros, .manjaro:
-            // Arch-based distros
-            lines.append("    linux (loop)\(bootConfig.kernelPath) \(bootConfig.bootParams) img_dev=/dev/disk/by-label/BOOTCRAFT img_loop=\\$isofile")
-            lines.append("    initrd (loop)\(bootConfig.initrdPath)")
-
-        default:
-            // Ubuntu/Debian-based and generic
-            lines.append("    linux (loop)\(bootConfig.kernelPath) \(bootConfig.bootParams) iso-scan/filename=\\$isofile quiet splash ---")
-            lines.append("    initrd (loop)\(bootConfig.initrdPath)")
-        }
-
-        lines.append("    loopback --delete loop")
+        lines.append("    search --no-floppy --set=root --label BOOTCRAFT")
+        lines.append(generateBootCommands(for: iso, bootDir: bootDir, liveOSDir: liveOSDir, withPersistence: false))
         lines.append("}")
-
+        
+        // Add persistence entry if distro supports it
+        if iso.distroType.supportsPersistence {
+            lines.append("")
+            lines.append("menuentry \"  \(iso.name) (Persistent)\" --class \(distroClass) --class linux {")
+            lines.append("    search --no-floppy --set=root --label BOOTCRAFT")
+            lines.append(generateBootCommands(for: iso, bootDir: bootDir, liveOSDir: liveOSDir, withPersistence: true, persistDir: persistDir))
+            lines.append("}")
+        }
+        
         return lines
     }
     
+    /// Generates linux/initrd boot commands based on distro type
+    private func generateBootCommands(for iso: ISOFile, bootDir: String, liveOSDir: String, withPersistence: Bool, persistDir: String = "") -> String {
+        var lines: [String] = []
+        
+        let metadata = iso.distroType.metadata
+        let rawName = iso.url.deletingPathExtension().lastPathComponent
+        let isoName = rawName.replacingOccurrences(of: ".", with: "_")
+                             .replacingOccurrences(of: " ", with: "_")
+        
+        // Finalize boot parameters by replacing placeholders
+        var params = metadata.bootParams
+            .replacingOccurrences(of: "{name}", with: isoName)
+        
+        if withPersistence {
+            let persistParam = iso.distroType.persistenceParam
+                .replacingOccurrences(of: "{name}", with: isoName)
+            params += " \(persistParam)"
+        }
+        
+        lines.append("    linux \(bootDir)/vmlinuz \(params)")
+        lines.append("    initrd \(bootDir)/initrd.img")
+        
+        return lines.joined(separator: "\n")
+    }
+    
     /// Writes GRUB configuration to the device
-    /// With single-partition setup, config goes on the same partition as ISOs
+    /// The grub.cfg must be on the EFI partition (FAT32) since embedded GRUB looks there
     func writeGRUBConfig(to mountPoint: URL, isos: [ISOFile], config: BootCraftConfiguration) async throws {
         let configContent = generateGRUBConfig(for: isos, config: config)
 
-        // Single partition setup - everything is on mountPoint
-        let grubDir = mountPoint
-            .appendingPathComponent("boot")
-            .appendingPathComponent("grub")
+        // Find the EFI partition - grub.cfg must be there (FAT32)
+        let efiMountPoint = try await findEFIPartition(for: mountPoint)
+        
+        // Write to /grub/ on EFI partition (matching embedded config expectations)
+        let grubDir = efiMountPoint.appendingPathComponent("grub")
 
         // Ensure directory exists
         try FileManager.default.createDirectory(at: grubDir, withIntermediateDirectories: true)
@@ -411,7 +415,7 @@ class GRUBService {
         let configURL = grubDir.appendingPathComponent(BootCraftConfiguration.grubConfigFilename)
 
         try configContent.write(to: configURL, atomically: true, encoding: .utf8)
-        await appState?.log("GRUB configuration updated", type: .success)
+        await logger?.log("GRUB configuration updated successfully", type: .success)
     }
 
     /// Updates the GRUB configuration with current ISOs on the device
@@ -423,10 +427,10 @@ class GRUBService {
 
     /// Reinstalls just the BOOTX64.EFI bootloader
     func reinstallBootloader(for mountPoint: URL) async throws {
-        await appState?.log("Reinstalling UEFI bootloader...", type: .info)
+        await logger?.log("Reinstalling UEFI bootloader...", type: .info)
         let efiMountPoint = try await findEFIPartition(for: mountPoint)
         try await installEFIBootloader(to: efiMountPoint)
-        await appState?.log("Bootloader reinstalled successfully!", type: .success)
+        await logger?.log("Bootloader reinstalled successfully!", type: .success)
     }
 }
 

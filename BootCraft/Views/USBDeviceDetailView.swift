@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 /// Detail view for a selected USB device
 struct USBDeviceDetailView: View {
@@ -15,10 +16,7 @@ struct USBDeviceDetailView: View {
     @State private var showingError = false
     @State private var showingSuccess = false
     @State private var successMessage = ""
-    // @State private var showingVerification = false
-    // @State private var verificationResult: BootVerificationResult?
-    // @State private var isVerifying = false
-    // @State private var pendingEject = false
+    @State private var isDropTargeted = false
 
     var body: some View {
         ScrollView {
@@ -59,6 +57,12 @@ struct USBDeviceDetailView: View {
                     ISOsOnDeviceView(isos: isosOnDevice, isLoading: isLoading) { iso in
                         Task { await deleteISO(iso) }
                     }
+                }
+                
+                // Extraction progress bar
+                if appState.isExtracting {
+                    Divider()
+                    ExtractionProgressView()
                 }
 
                 // Console output (shown when formatting or when there are logs)
@@ -120,24 +124,49 @@ struct USBDeviceDetailView: View {
                 showingError = true
             }
         }
-        // .sheet(isPresented: $showingVerification) {
-        //     if let result = verificationResult {
-        //         VerificationResultView(
-        //             result: result,
-        //             onDismiss: {
-        //                 showingVerification = false
-        //                 pendingEject = false
-        //             },
-        //             onForceEject: pendingEject ? {
-        //                 showingVerification = false
-        //                 Task { await forceEject() }
-        //             } : nil
-        //         )
-        //     }
-        // }
         .task {
             await loadISOsOnDevice()
         }
+        // Drag and drop support
+        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+            handleDrop(providers)
+        }
+        .overlay {
+            if isDropTargeted && device.isBootCraftFormatted {
+                DropTargetOverlay()
+            }
+        }
+    }
+    
+    /// Handles dropped files
+    private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
+        guard device.isBootCraftFormatted else {
+            appState.log("Format the USB first before adding ISOs", type: .warning)
+            return false
+        }
+        
+        var urls: [URL] = []
+        let group = DispatchGroup()
+        
+        for provider in providers {
+            group.enter()
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                if let url = url, url.pathExtension.lowercased() == "iso" {
+                    urls.append(url)
+                }
+                group.leave()
+            }
+        }
+        
+        group.notify(queue: .main) {
+            if !urls.isEmpty {
+                Task { await self.addISOs(urls) }
+            } else {
+                self.appState.log("No ISO files found in dropped items", type: .warning)
+            }
+        }
+        
+        return true
     }
     
     private func loadISOsOnDevice() async {
@@ -205,30 +234,6 @@ struct USBDeviceDetailView: View {
     }
     
     private func ejectDevice() async {
-        // TODO: Re-enable verification once files are added to Xcode project
-        // // Run verification before ejecting if it's a BootCraft drive
-        // if device.isBootCraftFormatted,
-        //    let mountPoint = device.mountPoints.first(where: { $0.volumeName.contains("BOOTCRAFT") }) {
-        //     do {
-        //         let mountURL = URL(fileURLWithPath: mountPoint.path)
-        //         let result = try await appState.verificationService.verifyBootConfiguration(for: mountURL)
-        //
-        //         // Show verification result if there are issues
-        //         if !result.overallStatus {
-        //             pendingEject = true
-        //             verificationResult = result
-        //             showingVerification = true
-        //             appState.log("⚠️ Boot configuration has issues - review before ejecting", type: .warning)
-        //             return // Don't eject yet, let user review
-        //         } else {
-        //             appState.log("✅ Boot configuration verified - safe to eject", type: .success)
-        //         }
-        //     } catch {
-        //         // Log but don't block ejection if verification fails
-        //         appState.log("⚠️ Could not verify boot configuration: \(error.localizedDescription)", type: .warning)
-        //     }
-        // }
-
         // Proceed with ejection
         do {
             try await appState.diskService.ejectDevice(device)
@@ -239,22 +244,6 @@ struct USBDeviceDetailView: View {
             showingError = true
         }
     }
-
-    // private func forceEject() async {
-    //     pendingEject = false
-    //     await performEject()
-    // }
-    //
-    // private func performEject() async {
-    //     do {
-    //         try await appState.diskService.ejectDevice(device)
-    //         appState.selectedDevice = nil
-    //         await appState.refreshDevices()
-    //     } catch {
-    //         formatError = error.localizedDescription
-    //         showingError = true
-    //     }
-    // }
     
     private func refreshBootMenu() async {
         guard let mountPoint = device.mountPoints.first(where: { $0.volumeName.contains("BOOTCRAFT") }) else {
@@ -293,7 +282,6 @@ struct USBDeviceDetailView: View {
         }
         
         let mountURL = URL(fileURLWithPath: mountPoint.path)
-        let isoDir = mountURL.appendingPathComponent(BootCraftConfiguration.isoDirectoryName)
         
         isCopyingISOs = true
         defer { isCopyingISOs = false }
@@ -315,72 +303,79 @@ struct USBDeviceDetailView: View {
                 return
             }
             
-            await appState.log("Copying \(isoFiles.count) ISO(s) to USB...", type: .info)
+            appState.log("Preparing to add \(isoFiles.count) ISO(s) to USB...", type: .info)
+            appState.log("Using direct extraction to support large ISOs on FAT32 partition.", type: .info)
             
-            // Use ISOService for fast copy with progress
-            appState.isoService.appState = appState
-            try await appState.isoService.copyISOs(isoFiles, to: isoDir) { name, progress in
-                // Progress is logged by ISOService
+            // Start extraction process
+            appState.isExtracting = true
+            appState.extractionProgress = 0
+            
+            for (index, iso) in isoFiles.enumerated() {
+                appState.extractionStep = "Extracting \(iso.name)..."
+                
+                // Extract directly from the source ISO path to the USB mount point
+                try await appState.isoService.extractISO(iso, to: mountURL)
+                
+                // Update progress
+                appState.extractionProgress = Double(index + 1) / Double(isoFiles.count)
             }
             
-            await appState.log("Copy complete! Refreshing boot menu...", type: .success)
+            appState.isExtracting = false
+            
+            appState.log("Extraction complete! Refreshing boot menu...", type: .success)
             
             // Auto-refresh boot menu
             await refreshBootMenu()
             
+            // Show clear completion message
+            appState.log("", type: .info)
+            appState.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", type: .success)
+            appState.log("✅ DONE! ISO ready to boot.", type: .success)
+            appState.log("➕ Add more ISOs, or eject USB to test boot.", type: .success)
+            appState.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", type: .success)
+            appState.log("", type: .info)
+            
+            // Send system notification
+            sendNotification(
+                title: "ISO Ready to Boot",
+                body: "\(isoFiles.count) ISO(s) added to \(device.displayName)"
+            )
+            
+            // Notify to refresh space indicator
+            NotificationCenter.default.post(name: .init("isoOperationCompleted"), object: nil)
+            
         } catch {
-            formatError = "Failed to copy ISOs: \(error.localizedDescription)"
+            appState.isExtracting = false
+            formatError = "Failed to copy/extract ISOs: \(error.localizedDescription)"
             showingError = true
-            await appState.log("Copy failed: \(error.localizedDescription)", type: .error)
+            appState.log("Failed: \(error.localizedDescription)", type: .error)
+            
+            // Send failure notification
+            sendNotification(
+                title: "ISO Copy Failed",
+                body: error.localizedDescription
+            )
         }
     }
-
     
-    private func repairGRUB() async {
-        guard let mountPoint = device.mountPoints.first(where: { $0.volumeName.contains("BOOTCRAFT") }) else {
-            formatError = "Could not find BOOTCRAFT volume"
-            showingError = true
-            return
-        }
-
-        do {
-            let mountURL = URL(fileURLWithPath: mountPoint.path)
-            // installGRUB repairs directory structure and reinstalls files
-            try await appState.grubService.installGRUB(to: mountURL)
-
-            // Reload
-            await loadISOsOnDevice()
-
-            successMessage = "Bootloader (GRUB) repaired successfully!"
-            showingSuccess = true
-        } catch {
-            formatError = "Failed to repair GRUB: \(error.localizedDescription)"
-            showingError = true
-        }
+    /// Sends a system notification
+    private func sendNotification(title: String, body: String) {
+        // Only send notifications if we have a valid bundle (prevents crash in unbundled builds)
+        guard Bundle.main.bundleIdentifier != nil else { return }
+        
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        
+        let request = UNNotificationRequest(
+            identifier: UUID().uuidString,
+            content: content,
+            trigger: nil
+        )
+        
+        UNUserNotificationCenter.current().add(request)
     }
-
-    // TODO: Re-enable verification once files are added to Xcode project
-    // private func verifyBootConfig() async {
-    //     guard let mountPoint = device.mountPoints.first(where: { $0.volumeName.contains("BOOTCRAFT") }) else {
-    //         formatError = "Could not find BOOTCRAFT volume"
-    //         showingError = true
-    //         return
-    //     }
-    //
-    //     isVerifying = true
-    //     defer { isVerifying = false }
-    //
-    //     do {
-    //         let mountURL = URL(fileURLWithPath: mountPoint.path)
-    //         let result = try await appState.verificationService.verifyBootConfiguration(for: mountURL)
-    //         verificationResult = result
-    //         showingVerification = true
-    //     } catch {
-    //         formatError = "Failed to verify boot configuration: \(error.localizedDescription)"
-    //         showingError = true
-    //     }
-    // }
-
 
     private func deleteISO(_ iso: ISOFile) async {
         do {
@@ -392,6 +387,9 @@ struct USBDeviceDetailView: View {
             // Update UI list
             await loadISOsOnDevice()
             
+            // Notify to refresh space indicator
+            NotificationCenter.default.post(name: .init("isoOperationCompleted"), object: nil)
+            
             // Override success message
             successMessage = "Deleted \(iso.name) and updated boot menu."
             showingSuccess = true
@@ -401,317 +399,3 @@ struct USBDeviceDetailView: View {
         }
     }
 }
-
-/// Device header with icon and info
-struct DeviceHeaderView: View {
-    let device: USBDevice
-    
-    var body: some View {
-        HStack(spacing: 20) {
-            // Device icon
-            ZStack {
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(.quaternary)
-                    .frame(width: 80, height: 80)
-                
-                Image(systemName: device.isBootCraftFormatted ? "externaldrive.fill.badge.checkmark" : "externaldrive.fill")
-                    .font(.system(size: 36))
-                    .foregroundStyle(device.isBootCraftFormatted ? .green : .primary)
-            }
-            
-            // Device info
-            VStack(alignment: .leading, spacing: 6) {
-                Text(device.displayName)
-                    .font(.title)
-                    .fontWeight(.bold)
-                
-                HStack(spacing: 16) {
-                    Label(device.formattedSize, systemImage: "internaldrive")
-                    
-                    if let vendor = device.vendor, !vendor.isEmpty {
-                        Label(vendor, systemImage: "building.2")
-                    }
-                    
-                    if device.isBootCraftFormatted {
-                        Label("BootCraft Ready", systemImage: "checkmark.seal.fill")
-                            .foregroundStyle(.green)
-                    }
-                }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            }
-            
-            Spacer()
-        }
-    }
-}
-
-/// Action buttons for device operations
-struct ActionButtonsView: View {
-    let device: USBDevice
-    let isBootCraftFormatted: Bool
-    let isFormatting: Bool
-    @Binding var showingFormatConfirmation: Bool
-    @Binding var showingEjectConfirmation: Bool
-    var onRefreshBootMenu: (() -> Void)?
-    var onAddISOs: (() -> Void)?
-    var onCancelCopy: (() -> Void)?
-    var isCopyingISOs: Bool = false
-
-    var body: some View {
-        VStack(spacing: 12) {
-            if isBootCraftFormatted {
-                // Primary actions for BootCraft drives
-                HStack(spacing: 12) {
-                    Button {
-                        openInFinder()
-                    } label: {
-                        Label("Open in Finder", systemImage: "folder")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    
-                    Button {
-                        onRefreshBootMenu?()
-                    } label: {
-                        Label("Refresh Boot Menu", systemImage: "arrow.clockwise")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-                }
-                .disabled(isFormatting || isCopyingISOs)
-                
-                HStack(spacing: 12) {
-                    // Add ISOs button / Cancel button
-                    if isCopyingISOs {
-                        Button(role: .destructive) {
-                            onCancelCopy?()
-                        } label: {
-                            HStack {
-                                Image(systemName: "xmark.circle")
-                                Text("Cancel Copy")
-                            }
-                            .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
-                    } else {
-                        Button {
-                            onAddISOs?()
-                        } label: {
-                            Label("Add ISOs", systemImage: "plus.circle")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
-                        .disabled(isFormatting)
-                    }
-                    
-                    // Repair Bootloader button removed - bootloader is now installed during format
-                    // If bootloader is broken, reformatting is the fix
-                    
-                    Button(role: .destructive) {
-                        showingFormatConfirmation = true
-                    } label: {
-                        if isFormatting {
-                            HStack {
-                                ProgressView()
-                                    .controlSize(.small)
-                                Text("Formatting...")
-                            }
-                            .frame(maxWidth: .infinity)
-                        } else {
-                            Label("Reformat Drive (Wipe)", systemImage: "exclamationmark.arrow.triangle.2.circlepath")
-                                .frame(maxWidth: .infinity)
-                        }
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-                    .disabled(isFormatting)
-                }
-                
-                // Info text
-                Text("Tip: Drag ISO files to the 'isos' folder, then click 'Refresh Boot Menu'")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                
-            } else {
-                Button {
-                    showingFormatConfirmation = true
-                } label: {
-                    if isFormatting {
-                        HStack {
-                            ProgressView()
-                                .controlSize(.small)
-                            Text("Formatting...")
-                        }
-                        .frame(maxWidth: .infinity)
-                    } else {
-                        Label("Format as BootCraft", systemImage: "externaldrive.badge.plus")
-                            .frame(maxWidth: .infinity)
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(isFormatting)
-            }
-            
-            Button {
-                showingEjectConfirmation = true
-            } label: {
-                Label("Eject", systemImage: "eject.fill")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            .disabled(isFormatting)
-        }
-    }
-    
-    private func openInFinder() {
-        if let mountPoint = device.mountPoints.first(where: { $0.volumeName.contains("BOOTCRAFT") })?.path {
-            // Open the isos folder directly
-            let isosPath = URL(fileURLWithPath: mountPoint).appendingPathComponent(BootCraftConfiguration.isoDirectoryName)
-            if FileManager.default.fileExists(atPath: isosPath.path) {
-                NSWorkspace.shared.open(isosPath)
-            } else {
-                // Fallback to volume root if isos folder doesn't exist yet
-                NSWorkspace.shared.open(URL(fileURLWithPath: mountPoint))
-            }
-        } else if let mountPoint = device.mountPoints.first?.path {
-            NSWorkspace.shared.open(URL(fileURLWithPath: mountPoint))
-        }
-    }
-}
-
-/// Warning banner for unsupported filesystems
-struct FilesystemWarningBanner: View {
-    let message: String
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.title2)
-                .foregroundStyle(.orange)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Unsupported Filesystem Detected")
-                    .font(.headline)
-                    .foregroundStyle(.primary)
-
-                Text(message)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-
-            Spacer()
-        }
-        .padding(16)
-        .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(Color.orange.opacity(0.3), lineWidth: 1)
-        )
-    }
-}
-
-/// View showing ISOs currently on the device
-struct ISOsOnDeviceView: View {
-    let isos: [ISOFile]
-    let isLoading: Bool
-    let onDelete: (ISOFile) -> Void
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("ISOs on Device")
-                .font(.headline)
-            
-            if isLoading {
-                ProgressView()
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding()
-            } else if isos.isEmpty {
-                HStack {
-                    Image(systemName: "opticaldisc")
-                        .font(.title)
-                        .foregroundStyle(.secondary)
-                    
-                    VStack(alignment: .leading) {
-                        Text("No ISOs found")
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                        Text("Add ISO files to make this drive bootable")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padding()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
-            } else {
-                LazyVStack(spacing: 8) {
-                    ForEach(isos) { iso in
-                        ISORowView(iso: iso, onDelete: { onDelete(iso) })
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// Row displaying a single ISO file
-struct ISORowView: View {
-    let iso: ISOFile
-    let onDelete: () -> Void
-    
-    var body: some View {
-        HStack(spacing: 12) {
-            DistroIconView(distro: iso.distroType, size: 30)
-            
-            VStack(alignment: .leading, spacing: 2) {
-                Text(iso.name)
-                    .font(.headline)
-                
-                HStack(spacing: 8) {
-                    Text(iso.distroType.displayName)
-                        .font(.caption)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(.blue.opacity(0.2), in: Capsule())
-                    
-                    Text(iso.formattedSize)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            
-            Spacer()
-            
-            Button(action: onDelete) {
-                Image(systemName: "trash")
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.red)
-        }
-        .padding()
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
-    }
-}
-
-#Preview {
-    USBDeviceDetailView(device: USBDevice(
-        id: "/dev/disk4",
-        name: "USB Drive",
-        vendor: "SanDisk",
-        size: 32_000_000_000,
-        isRemovable: true,
-        isExternal: true,
-        mountPoints: [],
-        unmountedPartitions: []
-    ))
-    .environmentObject(AppState())
-}
-

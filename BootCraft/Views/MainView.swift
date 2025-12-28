@@ -29,14 +29,16 @@ struct MainView: View {
                 Button(action: { Task { await appState.refreshDevices() } }) {
                     Label("Refresh", systemImage: "arrow.clockwise")
                 }
-                .help("Refresh USB devices")
+                .help("Refresh USB devices (⌘R)")
                 .disabled(appState.isFormatting)
+                .keyboardShortcut("r", modifiers: .command)
 
                 Button(action: { showingCreateSheet = true }) {
                     Label("Create USB", systemImage: "externaldrive.badge.plus")
                 }
-                .help("Create bootable USB")
+                .help("Create bootable USB (⌘N)")
                 .disabled(appState.selectedDevice == nil || appState.isFormatting)
+                .keyboardShortcut("n", modifiers: .command)
             }
         }
         .sheet(isPresented: $showingCreateSheet) {
@@ -46,6 +48,22 @@ struct MainView: View {
             }
         }
         .frame(minWidth: 800, minHeight: 500)
+        // Keyboard shortcut for eject
+        .onReceive(NotificationCenter.default.publisher(for: .init("ejectDevice"))) { _ in
+            ejectSelectedDevice()
+        }
+    }
+    
+    private func ejectSelectedDevice() {
+        guard let device = appState.selectedDevice else { return }
+        Task {
+            do {
+                try await appState.diskService.ejectDevice(device)
+                appState.log("Ejected \(device.displayName)", type: .success)
+            } catch {
+                appState.log("Eject failed: \(error.localizedDescription)", type: .error)
+            }
+        }
     }
 }
 

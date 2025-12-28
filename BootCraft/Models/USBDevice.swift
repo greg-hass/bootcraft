@@ -39,8 +39,7 @@ struct USBDevice: Identifiable, Equatable, Hashable {
     /// Whether this device has unreadable/unsupported filesystems
     var hasUnreadableFilesystems: Bool {
         unmountedPartitions.contains { partition in
-            let fs = partition.filesystem.lowercased()
-            return fs.contains("linux") || fs.contains("ext") || fs == "83"
+            PartitionType(from: partition.filesystem).isUnsupportedLinux
         }
     }
 
@@ -49,8 +48,7 @@ struct USBDevice: Identifiable, Equatable, Hashable {
         guard hasUnreadableFilesystems else { return nil }
 
         let linuxPartitions = unmountedPartitions.filter { partition in
-            let fs = partition.filesystem.lowercased()
-            return fs.contains("linux") || fs.contains("ext") || fs == "83"
+            PartitionType(from: partition.filesystem).isUnsupportedLinux
         }
 
         if !linuxPartitions.isEmpty {
@@ -58,7 +56,7 @@ struct USBDevice: Identifiable, Equatable, Hashable {
         }
         return nil
     }
-    
+
     /// Human-readable size string
     var formattedSize: String {
         ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
@@ -70,6 +68,45 @@ struct USBDevice: Identifiable, Equatable, Hashable {
             return "\(vendor) \(name)"
         }
         return name.isEmpty ? "USB Drive" : name
+    }
+}
+
+/// Represents common partition types found on USB drives
+enum PartitionType {
+    case efi
+    case fat32
+    case exfat
+    case ntfs
+    case linux
+    case appleHFS
+    case appleAPFS
+    case unknown(String)
+
+    init(from filesystemIdentifier: String) {
+        let identifier = filesystemIdentifier.lowercased()
+        
+        if identifier.contains("efi") {
+            self = .efi
+        } else if identifier.contains("ms-dos") || identifier.contains("fat32") {
+            self = .fat32
+        } else if identifier.contains("exfat") {
+            self = .exfat
+        } else if identifier.contains("ntfs") || identifier.contains("windows_ntfs") {
+            self = .ntfs
+        } else if identifier.contains("linux") || identifier.contains("ext") || identifier == "83" {
+            self = .linux
+        } else if identifier.contains("hfs") || identifier.contains("apple_hfs") {
+            self = .appleHFS
+        } else if identifier.contains("apfs") || identifier.contains("apple_apfs") {
+            self = .appleAPFS
+        } else {
+            self = .unknown(filesystemIdentifier)
+        }
+    }
+
+    var isUnsupportedLinux: Bool {
+        if case .linux = self { return true }
+        return false
     }
 }
 

@@ -1,0 +1,456 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		001 /* BootCraftApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 101 /* BootCraftApp.swift */; };
+		002 /* USBDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 102 /* USBDevice.swift */; };
+		003 /* ISOFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103 /* ISOFile.swift */; };
+		004 /* BootCraftConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 104 /* BootCraftConfiguration.swift */; };
+		005 /* DiskService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 105 /* DiskService.swift */; };
+		006 /* ISOService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 106 /* ISOService.swift */; };
+		007 /* GRUBService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 107 /* GRUBService.swift */; };
+		008 /* MainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 108 /* MainView.swift */; };
+		009 /* USBDeviceDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109 /* USBDeviceDetailView.swift */; };
+		010 /* ISOLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110 /* ISOLibraryView.swift */; };
+		011 /* CreateUSBWizard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 111 /* CreateUSBWizard.swift */; };
+		012 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 112 /* SettingsView.swift */; };
+		013 /* DistroCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 115 /* DistroCatalog.swift */; };
+		014 /* DownloadService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 116 /* DownloadService.swift */; };
+		015 /* DistroDownloadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 117 /* DistroDownloadView.swift */; };
+		016 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 118 /* Assets.xcassets */; };
+		017 /* bootcraft_efi.dmg in Resources */ = {isa = PBXBuildFile; fileRef = 119 /* bootcraft_efi.dmg */; };
+		018 /* PersistenceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 120 /* PersistenceService.swift */; };
+		37ECDFC62EF88C6E005D829F /* ConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37ECDFC52EF88C6E005D829F /* ConsoleView.swift */; };
+		37ECDFC82EFE90D4005D829F /* bootcraft_efi.img.xz in Resources */ = {isa = PBXBuildFile; fileRef = 37ECDFC72EFE90D4005D829F /* bootcraft_efi.img.xz */; };
+		37ECDFCA2EFE94DF005D829F /* BOOTX64.EFI in Resources */ = {isa = PBXBuildFile; fileRef = 37ECDFC92EFE94DF005D829F /* BOOTX64.EFI */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		100 /* BootCraft.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BootCraft.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		101 /* BootCraftApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BootCraftApp.swift; sourceTree = "<group>"; };
+		102 /* USBDevice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = USBDevice.swift; sourceTree = "<group>"; };
+		103 /* ISOFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ISOFile.swift; sourceTree = "<group>"; };
+		104 /* BootCraftConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BootCraftConfiguration.swift; sourceTree = "<group>"; };
+		105 /* DiskService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiskService.swift; sourceTree = "<group>"; };
+		106 /* ISOService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ISOService.swift; sourceTree = "<group>"; };
+		107 /* GRUBService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GRUBService.swift; sourceTree = "<group>"; };
+		108 /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
+		109 /* USBDeviceDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = USBDeviceDetailView.swift; sourceTree = "<group>"; };
+		110 /* ISOLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ISOLibraryView.swift; sourceTree = "<group>"; };
+		111 /* CreateUSBWizard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateUSBWizard.swift; sourceTree = "<group>"; };
+		112 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		113 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		114 /* BootCraft.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BootCraft.entitlements; sourceTree = "<group>"; };
+		115 /* DistroCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DistroCatalog.swift; sourceTree = "<group>"; };
+		116 /* DownloadService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadService.swift; sourceTree = "<group>"; };
+		117 /* DistroDownloadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DistroDownloadView.swift; sourceTree = "<group>"; };
+		118 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		119 /* bootcraft_efi.dmg */ = {isa = PBXFileReference; lastKnownFileType = file; path = bootcraft_efi.dmg; sourceTree = "<group>"; };
+		120 /* PersistenceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistenceService.swift; sourceTree = "<group>"; };
+		37ECDFC52EF88C6E005D829F /* ConsoleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsoleView.swift; sourceTree = "<group>"; };
+		37ECDFC72EFE90D4005D829F /* bootcraft_efi.img.xz */ = {isa = PBXFileReference; lastKnownFileType = file; path = bootcraft_efi.img.xz; sourceTree = "<group>"; };
+		37ECDFC92EFE94DF005D829F /* BOOTX64.EFI */ = {isa = PBXFileReference; lastKnownFileType = file; path = BOOTX64.EFI; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		302 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		200 = {
+			isa = PBXGroup;
+			children = (
+				201 /* BootCraft */,
+				202 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		201 /* BootCraft */ = {
+			isa = PBXGroup;
+			children = (
+				101 /* BootCraftApp.swift */,
+				113 /* Info.plist */,
+				114 /* BootCraft.entitlements */,
+				118 /* Assets.xcassets */,
+				203 /* Models */,
+				204 /* Services */,
+				205 /* Views */,
+				206 /* Resources */,
+			);
+			path = BootCraft;
+			sourceTree = "<group>";
+		};
+		202 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				100 /* BootCraft.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		203 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				102 /* USBDevice.swift */,
+				103 /* ISOFile.swift */,
+				104 /* BootCraftConfiguration.swift */,
+				115 /* DistroCatalog.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		204 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				105 /* DiskService.swift */,
+				106 /* ISOService.swift */,
+				107 /* GRUBService.swift */,
+				116 /* DownloadService.swift */,
+				120 /* PersistenceService.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		205 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				37ECDFC52EF88C6E005D829F /* ConsoleView.swift */,
+				108 /* MainView.swift */,
+				109 /* USBDeviceDetailView.swift */,
+				110 /* ISOLibraryView.swift */,
+				111 /* CreateUSBWizard.swift */,
+				112 /* SettingsView.swift */,
+				117 /* DistroDownloadView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		206 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				37ECDFC92EFE94DF005D829F /* BOOTX64.EFI */,
+				207 /* DiskImage */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		207 /* DiskImage */ = {
+			isa = PBXGroup;
+			children = (
+				119 /* bootcraft_efi.dmg */,
+				37ECDFC72EFE90D4005D829F /* bootcraft_efi.img.xz */,
+			);
+			path = DiskImage;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		300 /* BootCraft */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 400 /* Build configuration list for PBXNativeTarget "BootCraft" */;
+			buildPhases = (
+				301 /* Sources */,
+				302 /* Frameworks */,
+				303 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BootCraft;
+			productName = BootCraft;
+			productReference = 100 /* BootCraft.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		500 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 2620;
+				TargetAttributes = {
+					300 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = 501 /* Build configuration list for PBXProject "BootCraft" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 200;
+			productRefGroup = 202 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				300 /* BootCraft */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		303 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				016 /* Assets.xcassets in Resources */,
+				017 /* bootcraft_efi.dmg in Resources */,
+				37ECDFC82EFE90D4005D829F /* bootcraft_efi.img.xz in Resources */,
+				37ECDFCA2EFE94DF005D829F /* BOOTX64.EFI in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		301 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				001 /* BootCraftApp.swift in Sources */,
+				002 /* USBDevice.swift in Sources */,
+				003 /* ISOFile.swift in Sources */,
+				004 /* BootCraftConfiguration.swift in Sources */,
+				005 /* DiskService.swift in Sources */,
+				006 /* ISOService.swift in Sources */,
+				007 /* GRUBService.swift in Sources */,
+				008 /* MainView.swift in Sources */,
+				009 /* USBDeviceDetailView.swift in Sources */,
+				010 /* ISOLibraryView.swift in Sources */,
+				37ECDFC62EF88C6E005D829F /* ConsoleView.swift in Sources */,
+				011 /* CreateUSBWizard.swift in Sources */,
+				012 /* SettingsView.swift in Sources */,
+				013 /* DistroCatalog.swift in Sources */,
+				014 /* DownloadService.swift in Sources */,
+				015 /* DistroDownloadView.swift in Sources */,
+				018 /* PersistenceService.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		600 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		601 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		602 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = BootCraft/BootCraft.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_FILE_ACCESS_DOWNLOADS_FOLDER = readwrite;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_RESOURCE_ACCESS_USB = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BootCraft/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = BootCraft;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2024 BootCraft. All rights reserved.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bootcraft.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		603 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = BootCraft/BootCraft.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_FILE_ACCESS_DOWNLOADS_FOLDER = readwrite;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_RESOURCE_ACCESS_USB = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BootCraft/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = BootCraft;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2024 BootCraft. All rights reserved.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bootcraft.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		400 /* Build configuration list for PBXNativeTarget "BootCraft" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				602 /* Debug */,
+				603 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		501 /* Build configuration list for PBXProject "BootCraft" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				600 /* Debug */,
+				601 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 500 /* Project object */;
+}
