@@ -19,122 +19,146 @@ struct USBDeviceDetailView: View {
     @State private var isDropTargeted = false
 
     var body: some View {
+        mainContent
+            .navigationTitle(device.displayName)
+            .confirmationDialog(
+                "Format USB Drive?",
+                isPresented: $showingFormatConfirmation,
+                titleVisibility: .visible
+            ) {
+                formatConfirmationButtons
+            } message: {
+                Text("This will erase ALL data on \(device.displayName). This action cannot be undone.")
+            }
+            .confirmationDialog(
+                "Eject USB Drive?",
+                isPresented: $showingEjectConfirmation,
+                titleVisibility: .visible
+            ) {
+                ejectConfirmationButtons
+            } message: {
+                Text("Make sure all files have finished copying before ejecting.")
+            }
+            .alert("Format Error", isPresented: $showingError) {
+                Button("OK") { }
+            } message: {
+                Text(formatError ?? "An unknown error occurred")
+            }
+            .alert("Success", isPresented: $showingSuccess) {
+                Button("OK") { }
+            } message: {
+                Text(successMessage)
+            }
+            .fileImporter(
+                isPresented: $showingISOPicker,
+                allowedContentTypes: [.init(filenameExtension: "iso")!],
+                allowsMultipleSelection: true
+            ) { result in
+                handleFileImportResult(result)
+            }
+            .task {
+                await loadISOsOnDevice()
+            }
+            .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+                handleDrop(providers)
+            }
+            .overlay {
+                dropOverlay
+            }
+    }
+    
+    // MARK: - View Components
+    
+    @ViewBuilder
+    private var mainContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                // Device Header
                 DeviceHeaderView(device: device)
-
-                // Filesystem Warning (if applicable)
+                
                 if let warning = device.filesystemWarning {
                     FilesystemWarningBanner(message: warning)
                 }
-
+                
                 Divider()
-
-                // Action Buttons
-                ActionButtonsView(
-                    device: device,
-                    isBootCraftFormatted: device.isBootCraftFormatted,
-                    isFormatting: appState.isFormatting,
-                    showingFormatConfirmation: $showingFormatConfirmation,
-                    showingEjectConfirmation: $showingEjectConfirmation,
-                    onRefreshBootMenu: {
-                        Task { await refreshBootMenu() }
-                    },
-                    onAddISOs: {
-                        showingISOPicker = true
-                    },
-                    onCancelCopy: {
-                        appState.isoService.cancelCopy()
-                    },
-                    isCopyingISOs: isCopyingISOs
-                )
+                
+                actionButtons
                 
                 if device.isBootCraftFormatted {
                     Divider()
-
-                    // ISOs on this device
                     ISOsOnDeviceView(isos: isosOnDevice, isLoading: isLoading) { iso in
                         Task { await deleteISO(iso) }
                     }
                 }
                 
-                // Extraction progress bar
                 if appState.isExtracting {
                     Divider()
                     ExtractionProgressView()
                 }
-
-                // Console output (shown when formatting or when there are logs)
+                
                 if appState.isFormatting || !appState.consoleLogs.isEmpty {
                     Divider()
-
                     ConsoleView()
                 }
-
+                
                 Spacer()
             }
             .padding(24)
         }
-        .navigationTitle(device.displayName)
-        .confirmationDialog(
-            "Format USB Drive?",
-            isPresented: $showingFormatConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button("Format", role: .destructive) {
-                Task { await formatDevice() }
-            }
-            Button("Cancel", role: .cancel) { }
-        } message: {
-            Text("This will erase ALL data on \(device.displayName). This action cannot be undone.")
+    }
+    
+    private var actionButtons: some View {
+        ActionButtonsView(
+            device: device,
+            isBootCraftFormatted: device.isBootCraftFormatted,
+            isFormatting: appState.isFormatting,
+            showingFormatConfirmation: $showingFormatConfirmation,
+            showingEjectConfirmation: $showingEjectConfirmation,
+            onRefreshBootMenu: {
+                Task { await refreshBootMenu() }
+            },
+            onAddISOs: {
+                showingISOPicker = true
+            },
+            onCancelCopy: {
+                appState.isoService.cancelCopy()
+            },
+            isCopyingISOs: isCopyingISOs
+        )
+    }
+    
+    @ViewBuilder
+    private var formatConfirmationButtons: some View {
+        Button("Format for BootCraft (Bootable)", role: .destructive) {
+            Task { await formatDevice(mode: .bootCraft) }
         }
-        .confirmationDialog(
-            "Eject USB Drive?",
-            isPresented: $showingEjectConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button("Eject") {
-                Task { await ejectDevice() }
-            }
-            Button("Cancel", role: .cancel) { }
-        } message: {
-            Text("Make sure all files have finished copying before ejecting.")
+        Button("Format for Storage (ExFAT)", role: .destructive) {
+            Task { await formatDevice(mode: .storage) }
         }
-        .alert("Format Error", isPresented: $showingError) {
-            Button("OK") { }
-        } message: {
-            Text(formatError ?? "An unknown error occurred")
+        Button("Cancel", role: .cancel) { }
+    }
+    
+    @ViewBuilder
+    private var ejectConfirmationButtons: some View {
+        Button("Eject") {
+            Task { await ejectDevice() }
         }
-        .alert("Success", isPresented: $showingSuccess) {
-            Button("OK") { }
-        } message: {
-            Text(successMessage)
+        Button("Cancel", role: .cancel) { }
+    }
+    
+    @ViewBuilder
+    private var dropOverlay: some View {
+        if isDropTargeted && device.isBootCraftFormatted {
+            DropTargetOverlay()
         }
-        .fileImporter(
-            isPresented: $showingISOPicker,
-            allowedContentTypes: [.init(filenameExtension: "iso")!],
-            allowsMultipleSelection: true
-        ) { result in
-            switch result {
-            case .success(let urls):
-                Task { await addISOs(urls) }
-            case .failure(let error):
-                formatError = "Failed to select files: \(error.localizedDescription)"
-                showingError = true
-            }
-        }
-        .task {
-            await loadISOsOnDevice()
-        }
-        // Drag and drop support
-        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
-            handleDrop(providers)
-        }
-        .overlay {
-            if isDropTargeted && device.isBootCraftFormatted {
-                DropTargetOverlay()
-            }
+    }
+    
+    private func handleFileImportResult(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            Task { await addISOs(urls) }
+        case .failure(let error):
+            formatError = "Failed to select files: \(error.localizedDescription)"
+            showingError = true
         }
     }
     
@@ -186,11 +210,11 @@ struct USBDeviceDetailView: View {
         }
     }
     
-    private func formatDevice() async {
+    private func formatDevice(mode: DiskFormatMode) async {
         // Clear previous logs and start formatting
         appState.clearLogs()
         appState.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", type: .info)
-        appState.log("BootCraft USB Creation Started", type: .info)
+        appState.log("Format Operation Started: \(mode == .bootCraft ? "BootCraft" : "Storage (ExFAT)")", type: .info)
         appState.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", type: .info)
 
         appState.isFormatting = true
@@ -198,31 +222,39 @@ struct USBDeviceDetailView: View {
 
         do {
             // 1. Partition the disk
-            try await appState.diskService.formatDevice(device)
+            let label = mode == .bootCraft ? StorageConstants.dataVolumeName : "USB STORAGE"
+            try await appState.diskService.formatDevice(device, mode: mode, label: label)
 
             // 2. Wait slightly for auto-mounting to complete and system to register
             appState.log("Waiting for system to mount new partitions...", type: .info)
             try await Task.sleep(nanoseconds: 2_000_000_000)
             await appState.refreshDevices()
 
-            // 3. Find the new BOOTCRAFT mount point
-            appState.log("Locating BOOTCRAFT data partition...", type: .info)
+            // 3. Find the new mount point
+            appState.log("Locating volume...", type: .info)
             guard let updatedDevice = appState.connectedDevices.first(where: { $0.id == device.id }),
-                  let mountPoint = updatedDevice.mountPoints.first(where: { $0.volumeName.contains("BOOTCRAFT") }) else {
-                throw NSError(domain: "BootCraft", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not find BOOTCRAFT volume after formatting. Please try re-plugging the device."])
+                  let mountPoint = updatedDevice.mountPoints.first(where: { $0.volumeName == label }) else {
+                throw NSError(domain: "BootCraft", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not find volume '\(label)' after formatting. Please try re-plugging the device."])
             }
-            appState.log("Found BOOTCRAFT at \(mountPoint.path)", type: .success)
+            appState.log("Found volume at \(mountPoint.path)", type: .success)
 
-            // 4. Install GRUB structure (creates /boot/grub and /isos)
-            let mountURL = URL(fileURLWithPath: mountPoint.path)
-            try await appState.grubService.installGRUB(to: mountURL)
-
-            // 5. Refresh view
-            await loadISOsOnDevice()
-
-            appState.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", type: .success)
-            appState.log("USB Drive Ready! You can now add ISO files.", type: .success)
-            appState.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", type: .success)
+            if mode == .bootCraft {
+                // 4. Install GRUB structure (creates /boot/grub and /isos)
+                let mountURL = URL(fileURLWithPath: mountPoint.path)
+                try await appState.grubService.installGRUB(to: mountURL)
+                
+                // 5. Refresh view
+                await loadISOsOnDevice()
+                
+                appState.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", type: .success)
+                appState.log("USB Drive Ready! You can now add ISO files.", type: .success)
+                appState.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", type: .success)
+            } else {
+                appState.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", type: .success)
+                appState.log("USB Drive Formatted as '\(label)' (ExFAT).", type: .success)
+                appState.log("Ready for general storage.", type: .success)
+                appState.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", type: .success)
+            }
 
         } catch {
             appState.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", type: .error)

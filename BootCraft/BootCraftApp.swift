@@ -151,23 +151,31 @@ class AppState: ObservableObject {
 
 // MARK: - Loggable Conformance (Delegating to LoggerStore)
 extension AppState: Loggable {
-    func log(_ message: String, type: ConsoleLogType) {
-        loggerStore.log(message, type: type)
+    nonisolated func log(_ message: String, type: ConsoleLogType) {
+        Task { @MainActor in
+            loggerStore.log(message, type: type)
+        }
     }
 
-    func clearLogs() {
-        loggerStore.clearLogs()
+    nonisolated func clearLogs() {
+        Task { @MainActor in
+            loggerStore.clearLogs()
+        }
     }
 }
 
 // MARK: - ProgressReporter Conformance (Delegating to OperationStore)
 extension AppState: ProgressReporter {
-    func updateProgress(_ progress: Double, step: String) {
-        operationStore.updateProgress(progress, step: step)
+    nonisolated func updateProgress(_ progress: Double, step: String) {
+        Task { @MainActor in
+            operationStore.updateProgress(progress, step: step)
+        }
     }
     
-    func setBusy(_ isBusy: Bool) {
-        operationStore.setBusy(isBusy)
+    nonisolated func setBusy(_ isBusy: Bool) {
+        Task { @MainActor in
+            operationStore.setBusy(isBusy)
+        }
     }
 }
 
@@ -175,25 +183,30 @@ extension AppState: ProgressReporter {
 
 /// Store for managing console logs and application history
 @MainActor
+/// Store for managing console logs and application history
 class LoggerStore: ObservableObject, Loggable {
-    @Published var logs: [ConsoleLog] = []
+    @MainActor @Published var logs: [ConsoleLog] = []
     private let maxLogCount = 500
     
-    func log(_ message: String, type: ConsoleLogType) {
-        let entry = ConsoleLog(message: message, type: type)
-        logs.append(entry)
-        
-        // Print to debug console
-        print("\(type.prefix) \(message)")
-        
-        // Capped buffer: Keep only the latest 500 entries
-        if logs.count > maxLogCount {
-            logs = Array(logs.suffix(maxLogCount))
+    nonisolated func log(_ message: String, type: ConsoleLogType) {
+        Task { @MainActor in
+            let entry = ConsoleLog(message: message, type: type)
+            logs.append(entry)
+            
+            // Print to debug console
+            print("\(type.prefix) \(message)")
+            
+            // Capped buffer: Keep only the latest 500 entries
+            if logs.count > maxLogCount {
+                logs = Array(logs.suffix(maxLogCount))
+            }
         }
     }
     
-    func clearLogs() {
-        logs.removeAll()
+    nonisolated func clearLogs() {
+        Task { @MainActor in
+            logs.removeAll()
+        }
     }
 }
 
@@ -294,20 +307,25 @@ class ISOStore: ObservableObject {
 
 /// Store for tracking long-running operations like USB creation or ISO extraction
 @MainActor
+/// Store for tracking long-running operations like USB creation or ISO extraction
 class OperationStore: ObservableObject, ProgressReporter {
-    @Published var isExtracting: Bool = false
-    @Published var extractionProgress: Double = 0
-    @Published var extractionStep: String = ""
+    @MainActor @Published var isExtracting: Bool = false
+    @MainActor @Published var extractionProgress: Double = 0
+    @MainActor @Published var extractionStep: String = ""
     
-    @Published var isFormatting: Bool = false
-    @Published var currentOperation: String = ""
+    @MainActor @Published var isFormatting: Bool = false
+    @MainActor @Published var currentOperation: String = ""
     
-    func updateProgress(_ progress: Double, step: String) {
-        self.extractionProgress = progress
-        self.extractionStep = step
+    nonisolated func updateProgress(_ progress: Double, step: String) {
+        Task { @MainActor in
+            self.extractionProgress = progress
+            self.extractionStep = step
+        }
     }
     
-    func setBusy(_ isBusy: Bool) {
-        self.isExtracting = isBusy
+    nonisolated func setBusy(_ isBusy: Bool) {
+        Task { @MainActor in
+            self.isExtracting = isBusy
+        }
     }
 }

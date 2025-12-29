@@ -25,9 +25,19 @@
 		016 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 118 /* Assets.xcassets */; };
 		017 /* bootcraft_efi.dmg in Resources */ = {isa = PBXBuildFile; fileRef = 119 /* bootcraft_efi.dmg */; };
 		018 /* PersistenceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 120 /* PersistenceService.swift */; };
+		37A29A2F2F01C744002F4C5A /* NetworkImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37A29A2E2F01C744002F4C5A /* NetworkImage.swift */; };
+		37A29A3D2F01C7E2002F4C5A /* OperationOverlayViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37A29A3B2F01C7E2002F4C5A /* OperationOverlayViews.swift */; };
+		37A29A3E2F01C7E2002F4C5A /* DeviceHeaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37A29A392F01C7E2002F4C5A /* DeviceHeaderView.swift */; };
+		37A29A3F2F01C7E2002F4C5A /* ActionButtonsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37A29A382F01C7E2002F4C5A /* ActionButtonsView.swift */; };
+		37A29A402F01C7E2002F4C5A /* ISOListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37A29A3A2F01C7E2002F4C5A /* ISOListView.swift */; };
 		37ECDFC62EF88C6E005D829F /* ConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37ECDFC52EF88C6E005D829F /* ConsoleView.swift */; };
 		37ECDFC82EFE90D4005D829F /* bootcraft_efi.img.xz in Resources */ = {isa = PBXBuildFile; fileRef = 37ECDFC72EFE90D4005D829F /* bootcraft_efi.img.xz */; };
 		37ECDFCA2EFE94DF005D829F /* BOOTX64.EFI in Resources */ = {isa = PBXBuildFile; fileRef = 37ECDFC92EFE94DF005D829F /* BOOTX64.EFI */; };
+		37FF94CF2F01C5FE00BF8477 /* ConsoleLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37FF94CD2F01C5FE00BF8477 /* ConsoleLog.swift */; };
+		37FF94D02F01C5FE00BF8477 /* StorageConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37FF94CE2F01C5FE00BF8477 /* StorageConstants.swift */; };
+		37FF94D42F01C61200BF8477 /* ProgressReporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37FF94D22F01C61200BF8477 /* ProgressReporter.swift */; };
+		37FF94D52F01C61200BF8477 /* SetupService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37FF94D32F01C61200BF8477 /* SetupService.swift */; };
+		37FF94D62F01C61200BF8477 /* Loggable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37FF94D12F01C61200BF8477 /* Loggable.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -52,9 +62,19 @@
 		118 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		119 /* bootcraft_efi.dmg */ = {isa = PBXFileReference; lastKnownFileType = file; path = bootcraft_efi.dmg; sourceTree = "<group>"; };
 		120 /* PersistenceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistenceService.swift; sourceTree = "<group>"; };
+		37A29A2E2F01C744002F4C5A /* NetworkImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkImage.swift; sourceTree = "<group>"; };
+		37A29A382F01C7E2002F4C5A /* ActionButtonsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionButtonsView.swift; sourceTree = "<group>"; };
+		37A29A392F01C7E2002F4C5A /* DeviceHeaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceHeaderView.swift; sourceTree = "<group>"; };
+		37A29A3A2F01C7E2002F4C5A /* ISOListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ISOListView.swift; sourceTree = "<group>"; };
+		37A29A3B2F01C7E2002F4C5A /* OperationOverlayViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OperationOverlayViews.swift; sourceTree = "<group>"; };
 		37ECDFC52EF88C6E005D829F /* ConsoleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsoleView.swift; sourceTree = "<group>"; };
 		37ECDFC72EFE90D4005D829F /* bootcraft_efi.img.xz */ = {isa = PBXFileReference; lastKnownFileType = file; path = bootcraft_efi.img.xz; sourceTree = "<group>"; };
 		37ECDFC92EFE94DF005D829F /* BOOTX64.EFI */ = {isa = PBXFileReference; lastKnownFileType = file; path = BOOTX64.EFI; sourceTree = "<group>"; };
+		37FF94CD2F01C5FE00BF8477 /* ConsoleLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsoleLog.swift; sourceTree = "<group>"; };
+		37FF94CE2F01C5FE00BF8477 /* StorageConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageConstants.swift; sourceTree = "<group>"; };
+		37FF94D12F01C61200BF8477 /* Loggable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Loggable.swift; sourceTree = "<group>"; };
+		37FF94D22F01C61200BF8477 /* ProgressReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressReporter.swift; sourceTree = "<group>"; };
+		37FF94D32F01C61200BF8477 /* SetupService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupService.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -102,6 +122,8 @@
 		203 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				37FF94CD2F01C5FE00BF8477 /* ConsoleLog.swift */,
+				37FF94CE2F01C5FE00BF8477 /* StorageConstants.swift */,
 				102 /* USBDevice.swift */,
 				103 /* ISOFile.swift */,
 				104 /* BootCraftConfiguration.swift */,
@@ -113,6 +135,9 @@
 		204 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				37FF94D12F01C61200BF8477 /* Loggable.swift */,
+				37FF94D22F01C61200BF8477 /* ProgressReporter.swift */,
+				37FF94D32F01C61200BF8477 /* SetupService.swift */,
 				105 /* DiskService.swift */,
 				106 /* ISOService.swift */,
 				107 /* GRUBService.swift */,
@@ -125,6 +150,7 @@
 		205 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				37A29A2E2F01C744002F4C5A /* NetworkImage.swift */,
 				37ECDFC52EF88C6E005D829F /* ConsoleView.swift */,
 				108 /* MainView.swift */,
 				109 /* USBDeviceDetailView.swift */,
@@ -132,6 +158,7 @@
 				111 /* CreateUSBWizard.swift */,
 				112 /* SettingsView.swift */,
 				117 /* DistroDownloadView.swift */,
+				37A29A3C2F01C7E2002F4C5A /* Components */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -152,6 +179,17 @@
 				37ECDFC72EFE90D4005D829F /* bootcraft_efi.img.xz */,
 			);
 			path = DiskImage;
+			sourceTree = "<group>";
+		};
+		37A29A3C2F01C7E2002F4C5A /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				37A29A382F01C7E2002F4C5A /* ActionButtonsView.swift */,
+				37A29A392F01C7E2002F4C5A /* DeviceHeaderView.swift */,
+				37A29A3A2F01C7E2002F4C5A /* ISOListView.swift */,
+				37A29A3B2F01C7E2002F4C5A /* OperationOverlayViews.swift */,
+			);
+			path = Components;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -227,6 +265,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				001 /* BootCraftApp.swift in Sources */,
+				37FF94CF2F01C5FE00BF8477 /* ConsoleLog.swift in Sources */,
+				37FF94D02F01C5FE00BF8477 /* StorageConstants.swift in Sources */,
 				002 /* USBDevice.swift in Sources */,
 				003 /* ISOFile.swift in Sources */,
 				004 /* BootCraftConfiguration.swift in Sources */,
@@ -240,8 +280,16 @@
 				011 /* CreateUSBWizard.swift in Sources */,
 				012 /* SettingsView.swift in Sources */,
 				013 /* DistroCatalog.swift in Sources */,
+				37A29A2F2F01C744002F4C5A /* NetworkImage.swift in Sources */,
 				014 /* DownloadService.swift in Sources */,
 				015 /* DistroDownloadView.swift in Sources */,
+				37FF94D42F01C61200BF8477 /* ProgressReporter.swift in Sources */,
+				37A29A3D2F01C7E2002F4C5A /* OperationOverlayViews.swift in Sources */,
+				37A29A3E2F01C7E2002F4C5A /* DeviceHeaderView.swift in Sources */,
+				37A29A3F2F01C7E2002F4C5A /* ActionButtonsView.swift in Sources */,
+				37A29A402F01C7E2002F4C5A /* ISOListView.swift in Sources */,
+				37FF94D52F01C61200BF8477 /* SetupService.swift in Sources */,
+				37FF94D62F01C61200BF8477 /* Loggable.swift in Sources */,
 				018 /* PersistenceService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

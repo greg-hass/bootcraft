@@ -2,6 +2,26 @@ import Foundation
 import DiskArbitration
 import AppKit
 
+/// Protocol for disk management operations
+protocol DiskServiceProtocol: AnyObject {
+    var logger: Loggable? { get set }
+    var setupService: SetupServiceProtocol? { get set }
+    
+    func getConnectedUSBDevices() async throws -> [USBDevice]
+    func startMonitoring(callback: @escaping ([USBDevice]) -> Void) async
+    func stopMonitoring()
+    func unmountDevice(_ device: USBDevice) async throws
+    func ejectDevice(_ device: USBDevice) async throws
+    func formatDevice(_ device: USBDevice, mode: DiskFormatMode, label: String) async throws
+    func runCommand(_ command: String, arguments: [String]) async throws -> String
+}
+
+/// formatting modes
+enum DiskFormatMode {
+    case bootCraft
+    case storage // Generic storage (ExFAT)
+}
+
 /// Service for detecting and managing USB storage devices
 class DiskService: DiskServiceProtocol {
     private var session: DASession?
@@ -129,11 +149,11 @@ class DiskService: DiskServiceProtocol {
     /// Unmounts all volumes on a device
     func unmountDevice(_ device: USBDevice) async throws {
         let safeBsdName = try validateShellArgument(device.bsdName)
-        await logger?.log("Unmounting all volumes on \(safeBsdName)...", type: .command)
+        logger?.log("Unmounting all volumes on \(safeBsdName)...", type: .command)
         
         let diskutilPath = setupService?.path(for: StorageConstants.Binaries.diskutil) ?? "/usr/sbin/diskutil"
         _ = try await runPrivilegedCommand("\(diskutilPath) unmountDisk force \(safeBsdName)")
-        await logger?.log("Successfully unmounted \(safeBsdName)", type: .success)
+        logger?.log("Successfully unmounted \(safeBsdName)", type: .success)
     }
     
     /// Ejects a device safely
@@ -142,16 +162,26 @@ class DiskService: DiskServiceProtocol {
         _ = try await runCommand("/usr/sbin/diskutil", arguments: ["eject", safeBsdName])
     }
     
-    /// Formats a USB device with the BootCraft partition scheme
-    func formatDevice(_ device: USBDevice, label: String = StorageConstants.dataVolumeName) async throws {
+    /// Formats a USB device based on the selected mode
+    func formatDevice(_ device: USBDevice, mode: DiskFormatMode = .bootCraft, label: String = StorageConstants.dataVolumeName) async throws {
+        switch mode {
+        case .bootCraft:
+            try await formatForBootCraft(device, label: label)
+        case .storage:
+            try await formatForStorage(device, label: label)
+        }
+    }
+
+    /// Internal: Formats with the BootCraft partition scheme (MBR, FAT32 Data + EFI)
+    private func formatForBootCraft(_ device: USBDevice, label: String) async throws {
         let safeBsdName = try validateShellArgument(device.bsdName)
         let safeLabel = try sanitizeLabel(label)
         
-        await logger?.log("Starting format operation on \(device.displayName)...", type: .info)
-        await logger?.log("Warning: All data on \(safeBsdName) will be erased", type: .warning)
+        logger?.log("Starting format operation on \(device.displayName)...", type: .info)
+        logger?.log("Warning: All data on \(safeBsdName) will be erased", type: .warning)
 
         // Combine all disk operations into a single privileged command to avoid multiple password prompts
-        await logger?.log("Preparing and formatting disk (this requires one password prompt)...", type: .command)
+        logger?.log("Preparing and formatting disk (this requires one password prompt)...", type: .command)
         
         let path = setupService?.path(for: StorageConstants.Binaries.diskutil) ?? "/usr/sbin/diskutil"
         let efiLabel = StorageConstants.efiVolumeName
@@ -161,25 +191,59 @@ class DiskService: DiskServiceProtocol {
             /usr/bin/killall Finder 2>/dev/null; \\
             /bin/sleep 1; \\
             \(path) unmountDisk force \(safeBsdName); \\
-            \(path) partitionDisk \(safeBsdName) MBR FAT32 \"\(safeLabel)\" R FAT32 \"\(efiLabel)\" 200M
+            \(path) partitionDisk \(safeBsdName) MBR FAT32 "\(safeLabel)" R FAT32 "\(efiLabel)" 200M
             """
         _ = try await runPrivilegedCommand(partitionCommand)
 
         // Wait for partitions to be ready
         try? await Task.sleep(nanoseconds: 2_000_000_000)
         
-        await logger?.log("Partition scheme created", type: .success)
-        await logger?.log("  - Partition 1: \(safeLabel) (FAT32) - ISOs & extracted files", type: .info)
-        await logger?.log("  - Partition 2: \(efiLabel) (FAT32) - bootloader", type: .info)
+        logger?.log("Partition scheme created", type: .success)
+        logger?.log("  - Partition 1: \(safeLabel) (FAT32) - ISOs & extracted files", type: .info)
+        logger?.log("  - Partition 2: \(efiLabel) (FAT32) - bootloader", type: .info)
         
         // Install bootloader
         try await writePrebuiltEFIImage(to: device)
+    }
+
+    /// Internal: Formats as a single ExFAT partition for general storage
+    private func formatForStorage(_ device: USBDevice, label: String) async throws {
+        let safeBsdName = try validateShellArgument(device.bsdName)
+        // For ExFAT, we can allow slightly longer/different labels, but we'll stick to safe chars
+        // ExFAT supports labels up to 11 chars usually in these tools, though spec allows more.
+        // We will just use the sanitizer for safety.
+        let safeLabel = try sanitizeLabel(label)
+        
+        logger?.log("Starting format operation (Storage Mode) on \(device.displayName)...", type: .info)
+        logger?.log("Warning: All data on \(safeBsdName) will be erased", type: .warning)
+        
+        let path = setupService?.path(for: StorageConstants.Binaries.diskutil) ?? "/usr/sbin/diskutil"
+        
+        // Use full paths and ensure Finder doesn't interfere
+        // For ExFAT, we use MBR for broad compatibility (TVs, older consoles), 
+        // though GPT is also valid. MBR matches the BootCraft scheme's compatibility level.
+        // Command: diskutil eraseDisk ExFAT "LABEL" MBR <device>
+        
+        let formatCommand = """
+            /usr/bin/killall Finder 2>/dev/null; \\
+            /bin/sleep 1; \\
+            \(path) unmountDisk force \(safeBsdName); \\
+            \(path) eraseDisk ExFAT "\(safeLabel)" MBR \(safeBsdName)
+            """
+            
+        logger?.log("Formatting disk as ExFAT...", type: .command)
+        _ = try await runPrivilegedCommand(formatCommand)
+        
+        // Wait for system to mount
+        try? await Task.sleep(nanoseconds: 2_000_000_000)
+        
+        logger?.log("Disk formatted successfully as \(safeLabel) (ExFAT)", type: .success)
     }
     
     /// Installs the bootloader to the EFI partition by mounting it and copying files
     private func writePrebuiltEFIImage(to device: USBDevice) async throws {
         let safeBsdName = try validateShellArgument(device.bsdName)
-        await logger?.log("Installing GRUB bootloader to EFI partition...", type: .command)
+        logger?.log("Installing GRUB bootloader to EFI partition...", type: .command)
         
         let efiMountPath = URL(fileURLWithPath: "/Volumes/EFI")
         
@@ -195,7 +259,7 @@ class DiskService: DiskServiceProtocol {
         
         if !mounted {
             let efiPartition = "\(safeBsdName)s2"
-            await logger?.log("Mounting EFI partition \(efiPartition)...", type: .info)
+            logger?.log("Mounting EFI partition \(efiPartition)...", type: .info)
             _ = try? await runCommand("/usr/sbin/diskutil", arguments: ["mount", efiPartition])
             try? await Task.sleep(nanoseconds: 2_000_000_000) // Longer delay for mounting
         }
@@ -220,7 +284,7 @@ class DiskService: DiskServiceProtocol {
         }
         try FileManager.default.copyItem(at: bootloaderURL, to: destURL)
         
-        await logger?.log("GRUB bootloader installed successfully", type: .success)
+        logger?.log("GRUB bootloader installed successfully", type: .success)
     }
     
     // MARK: - Shell Safety
@@ -291,7 +355,7 @@ class DiskService: DiskServiceProtocol {
     func runPrivilegedCommand(_ shellCommand: String) async throws -> String {
         // Escape any remaining quotes for AppleScript embedding
         let escapedCommand = shellCommand.replacingOccurrences(of: "\"", with: "\\\"")
-        await logger?.log("Running: \(shellCommand.prefix(80))...", type: .command)
+        logger?.log("Running: \(shellCommand.prefix(80))...", type: .command)
         
         let script = "do shell script \"\(escapedCommand)\" with administrator privileges"
         

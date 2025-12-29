@@ -119,7 +119,7 @@ struct CreateUSBWizard: View {
             if wipeDrive {
                 creationState = .formatting
                 overallProgress = 0.10
-                try await appState.diskService.formatDevice(device, label: config.volumeLabel)
+                try await appState.diskService.formatDevice(device, mode: .bootCraft, label: config.volumeLabel)
                 
                 // Wait for mount
                 creationState = .unmounting  // Really "waiting for mount"

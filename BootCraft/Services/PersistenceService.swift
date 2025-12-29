@@ -1,5 +1,16 @@
 import Foundation
 
+/// Protocol for persistence file management
+protocol PersistenceServiceProtocol: AnyObject {
+    var logger: Loggable? { get set }
+    var progressReporter: ProgressReporter? { get set }
+    var setupService: SetupServiceProtocol? { get set }
+    
+    func createPersistenceFile(for iso: ISOFile, at mountPoint: URL, sizeMB: Int) async throws
+    func persistenceExists(for iso: ISOFile, at mountPoint: URL) -> Bool
+    func deletePersistence(for iso: ISOFile, at mountPoint: URL) async throws
+}
+
 /// Service for creating and managing persistence files
 class PersistenceService: PersistenceServiceProtocol {
     weak var logger: Loggable?
@@ -24,8 +35,8 @@ class PersistenceService: PersistenceServiceProtocol {
         
         let persistenceFile = persistDir.appendingPathComponent(StorageConstants.Files.persistenceImg)
         
-        await logger?.log("Creating \(sizeMB)MB persistence file...", type: .info)
-        await logger?.log("This may take a few minutes for large files", type: .info)
+        logger?.log("Creating \(sizeMB)MB persistence file...", type: .info)
+        logger?.log("This may take a few minutes for large files", type: .info)
         
         // Create sparse file first (fast)
         try await createSparseFile(at: persistenceFile, sizeMB: sizeMB)
@@ -38,7 +49,7 @@ class PersistenceService: PersistenceServiceProtocol {
             try await createPersistenceConf(in: persistenceFile, iso: iso)
         }
         
-        await logger?.log("Persistence file created: \(persistDir.lastPathComponent)", type: .success)
+        logger?.log("Persistence file created: \(persistDir.lastPathComponent)", type: .success)
     }
     
     /// Creates a sparse file of the specified size
@@ -71,7 +82,7 @@ class PersistenceService: PersistenceServiceProtocol {
             throw PersistenceError.mke2fsNotFound
         }
         
-        await logger?.log("Formatting persistence file as ext4...", type: .command)
+        logger?.log("Formatting persistence file as ext4...", type: .command)
         
         let process = Process()
         process.executableURL = URL(fileURLWithPath: mke2fsPath)
@@ -98,8 +109,8 @@ class PersistenceService: PersistenceServiceProtocol {
     /// Creates persistence.conf inside the ext4 image (Ubuntu/Debian requirement)
     private func createPersistenceConf(in imageFile: URL, iso: ISOFile) async throws {
         guard let debugfsPath = setupService?.path(for: StorageConstants.Binaries.debugfs) else {
-            await logger?.log("debugfs not found - persistence.conf not created", type: .warning)
-            await logger?.log("You may need to create persistence.conf manually", type: .warning)
+            logger?.log("debugfs not found - persistence.conf not created", type: .warning)
+            logger?.log("You may need to create persistence.conf manually", type: .warning)
             return
         }
         
@@ -126,7 +137,7 @@ class PersistenceService: PersistenceServiceProtocol {
         try? FileManager.default.removeItem(at: tempFile)
         
         if process.terminationStatus == 0 {
-            await logger?.log("Created persistence.conf in image", type: .success)
+            logger?.log("Created persistence.conf in image", type: .success)
         }
     }
     
@@ -150,7 +161,7 @@ class PersistenceService: PersistenceServiceProtocol {
         
         if FileManager.default.fileExists(atPath: persistDir.path) {
             try FileManager.default.removeItem(at: persistDir)
-            await logger?.log("Deleted persistence for \(iso.name)", type: .info)
+            logger?.log("Deleted persistence for \(iso.name)", type: .info)
         }
     }
 }

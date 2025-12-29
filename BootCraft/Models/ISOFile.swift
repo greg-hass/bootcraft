@@ -49,6 +49,15 @@ struct ISOFile: Identifiable, Equatable, Hashable {
         self.distroType = LinuxDistro.detect(from: filename)
     }
     
+    /// Creates an ISOFile with explicit values (used for reconstructing from extracted directories)
+    init(id: UUID, url: URL, name: String, size: Int64, distroType: LinuxDistro) {
+        self.id = id
+        self.url = url
+        self.name = name
+        self.size = size
+        self.distroType = distroType
+    }
+    
     /// Creates a prettier display name from ISO filename
     private static func prettifyName(_ filename: String) -> String {
         var name = filename
@@ -258,165 +267,5 @@ struct PersistenceConfig {
     /// Formatted size string
     var formattedSize: String {
         ByteCountFormatter.string(fromByteCount: sizeBytes, countStyle: .file)
-    }
-}
-
-// MARK: - Logging Elements
-
-/// Console log entry
-struct ConsoleLog: Identifiable, Equatable {
-    let id: UUID
-    let timestamp: Date
-    let message: String
-    let type: ConsoleLogType
-
-    init(id: UUID = UUID(), timestamp: Date = Date(), message: String, type: ConsoleLogType) {
-        self.id = id
-        self.timestamp = timestamp
-        self.message = message
-        self.type = type
-    }
-
-    var formattedTimestamp: String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm:ss"
-        return formatter.string(from: timestamp)
-    }
-}
-
-/// Console log types
-enum ConsoleLogType: String, CaseIterable {
-    case info
-    case success
-    case warning
-    case error
-    case command
-
-    var color: Color {
-        switch self {
-        case .info: return .primary
-        case .success: return .green
-        case .warning: return .orange
-        case .error: return .red
-        case .command: return .cyan
-        }
-    }
-
-    var prefix: String {
-        switch self {
-        case .info: return "ℹ️"
-        case .success: return "✅"
-        case .warning: return "⚠️"
-        case .error: return "❌"
-        case .command: return "▶"
-        }
-    }
-}
-
-// MARK: - Protocols
-
-/// Protocol for loggable entities
-protocol Loggable: AnyObject {
-    func log(_ message: String, type: ConsoleLogType)
-    func clearLogs()
-}
-
-/// Protocol for progress reporting entities
-protocol ProgressReporter: AnyObject {
-    func updateProgress(_ progress: Double, step: String)
-    func setBusy(_ isBusy: Bool)
-}
-
-/// Protocol for disk management operations
-protocol DiskServiceProtocol {
-    var logger: Loggable? { get set }
-    var setupService: SetupServiceProtocol? { get set }
-    
-    func getConnectedUSBDevices() async throws -> [USBDevice]
-    func startMonitoring(callback: @escaping ([USBDevice]) -> Void) async
-    func stopMonitoring()
-    func unmountDevice(_ device: USBDevice) async throws
-    func ejectDevice(_ device: USBDevice) async throws
-    func formatDevice(_ device: USBDevice, label: String) async throws
-    func runCommand(_ command: String, arguments: [String]) async throws -> String
-}
-
-/// Protocol for ISO management operations
-protocol ISOServiceProtocol {
-    var logger: Loggable? { get set }
-    var progressReporter: ProgressReporter? { get set }
-    var setupService: SetupServiceProtocol? { get set }
-    
-    func scanForISOs(in directory: URL) async throws -> [ISOFile]
-    func getISOsOnDevice(mountPoint: URL) async throws -> [ISOFile]
-    func extractISO(_ iso: ISOFile, to mountPoint: URL) async throws
-}
-
-/// Protocol for GRUB configuration management
-protocol GRUBServiceProtocol {
-    var logger: Loggable? { get set }
-    func writeGRUBConfig(to mountPoint: URL, isos: [ISOFile], config: BootCraftConfiguration) async throws
-}
-
-/// Protocol for persistence file management
-protocol PersistenceServiceProtocol {
-    var logger: Loggable? { get set }
-    var progressReporter: ProgressReporter? { get set }
-    var setupService: SetupServiceProtocol? { get set }
-    
-    func createPersistenceFile(for iso: ISOFile, at mountPoint: URL, sizeMB: Int) async throws
-    func persistenceExists(for iso: ISOFile, at mountPoint: URL) -> Bool
-    func deletePersistence(for iso: ISOFile, at mountPoint: URL) async throws
-}
-
-/// Protocol for environment validation and tool discovery
-protocol SetupServiceProtocol: AnyObject {
-    var logger: Loggable? { get set }
-    func validateEnvironment() async throws
-    func path(for binary: String) -> String?
-}
-
-// MARK: - Constants
-
-/// Centralized constants for storage, directory structures, and volume names
-enum StorageConstants {
-    /// Volume name for the main data partition
-    static let dataVolumeName = "BOOTCRAFT"
-    
-    /// Volume name for the EFI partition (standard macOS mount point)
-    static let efiVolumeName = "EFI"
-    
-    /// Directory where ISO files or their boot remnants are stored
-    static let isoDirectoryName = "isos"
-    
-    /// Directory for GRUB configuration and assets
-    static let grubDirectoryName = "boot/grub"
-    
-    /// Directory for extracted kernel/initrd files
-    static let bootDirectoryName = "boot"
-    
-    /// Directory for extracted live filesystem images (squashfs)
-    static let liveOSDirectoryName = "LiveOS"
-    
-    /// Directory for persistence files
-    static let persistenceDirectoryName = "persistence"
-    
-    /// Filenames
-    enum Files {
-        static let grubConfig = "grub.cfg"
-        static let bootloaderEFI = "BOOTX64.EFI"
-        static let persistenceImg = "persistence.img"
-        static let persistenceConf = "persistence.conf"
-        static let kernel = "vmlinuz"
-        static let initrd = "initrd.img"
-    }
-    
-    /// External Binary Names
-    enum Binaries {
-        static let sevenZip = "7z"
-        static let mke2fs = "mke2fs"
-        static let debugfs = "debugfs"
-        static let diskutil = "diskutil"
-        static let brew = "brew"
     }
 }

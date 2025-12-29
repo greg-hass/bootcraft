@@ -37,6 +37,7 @@ struct DistroCatalog {
     }
     
     // MARK: - Ubuntu (Latest: 25.10 Questing Quokka, LTS: 24.04)
+    // MARK: - Ubuntu (Latest: 25.10 Questing Quokka)
     static var ubuntu: [DownloadableDistro] {
         [
             DownloadableDistro(
@@ -45,7 +46,7 @@ struct DistroCatalog {
                 variant: "Desktop",
                 architecture: "x86_64",
                 downloadURL: URL(string: "https://releases.ubuntu.com/25.10/ubuntu-25.10-desktop-amd64.iso")!,
-                size: 5_800_000_000,
+                size: 5_300_000_000,
                 checksumURL: URL(string: "https://releases.ubuntu.com/25.10/SHA256SUMS"),
                 distroType: .ubuntu
             ),
@@ -73,6 +74,7 @@ struct DistroCatalog {
     }
     
     // MARK: - Fedora (Latest: 43, released Oct 2025)
+    // MARK: - Fedora (Latest: 43)
     static var fedora: [DownloadableDistro] {
         [
             DownloadableDistro(
@@ -80,9 +82,9 @@ struct DistroCatalog {
                 version: "43",
                 variant: "Workstation",
                 architecture: "x86_64",
-                downloadURL: URL(string: "https://download.fedoraproject.org/pub/fedora/linux/releases/43/Workstation/x86_64/iso/Fedora-Workstation-Live-x86_64-43-1.1.iso")!,
-                size: 2_400_000_000,
-                checksumURL: URL(string: "https://download.fedoraproject.org/pub/fedora/linux/releases/43/Workstation/x86_64/iso/Fedora-Workstation-43-1.1-x86_64-CHECKSUM"),
+                downloadURL: URL(string: "https://download.fedoraproject.org/pub/fedora/linux/releases/43/Workstation/x86_64/iso/Fedora-Workstation-Live-43-1.6.x86_64.iso")!,
+                size: 2_500_000_000,
+                checksumURL: nil,
                 distroType: .fedora
             ),
             DownloadableDistro(
@@ -90,8 +92,8 @@ struct DistroCatalog {
                 version: "43",
                 variant: "Server",
                 architecture: "x86_64",
-                downloadURL: URL(string: "https://download.fedoraproject.org/pub/fedora/linux/releases/43/Server/x86_64/iso/Fedora-Server-dvd-x86_64-43-1.1.iso")!,
-                size: 2_600_000_000,
+                downloadURL: URL(string: "https://download.fedoraproject.org/pub/fedora/linux/releases/43/Server/x86_64/iso/Fedora-Server-dvd-x86_64-43-1.6.iso")!,
+                size: 2_700_000_000,
                 checksumURL: nil,
                 distroType: .fedora
             ),
@@ -100,8 +102,8 @@ struct DistroCatalog {
                 version: "43",
                 variant: "KDE Plasma",
                 architecture: "x86_64",
-                downloadURL: URL(string: "https://download.fedoraproject.org/pub/fedora/linux/releases/43/Spins/x86_64/iso/Fedora-KDE-Live-x86_64-43-1.1.iso")!,
-                size: 2_500_000_000,
+                downloadURL: URL(string: "https://download.fedoraproject.org/pub/fedora/linux/releases/43/Spins/x86_64/iso/Fedora-KDE-Live-x86_64-43-1.6.iso")!,
+                size: 2_600_000_000,
                 checksumURL: nil,
                 distroType: .fedora
             )
@@ -109,24 +111,45 @@ struct DistroCatalog {
     }
     
     // MARK: - Debian
+    // MARK: - Debian (13.2.0 Trixie)
     static var debian: [DownloadableDistro] {
         [
             DownloadableDistro(
                 name: "Debian",
-                version: "12.9",
-                variant: "Desktop (GNOME)",
+                version: "13.2.0",
+                variant: "Live GNOME (Global)",
                 architecture: "x86_64",
-                downloadURL: URL(string: "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/debian-live-12.9.0-amd64-gnome.iso")!,
+                downloadURL: URL(string: "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/debian-live-13.2.0-amd64-gnome.iso")!,
                 size: 3_400_000_000,
                 checksumURL: URL(string: "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/SHA256SUMS"),
                 distroType: .debian
             ),
             DownloadableDistro(
                 name: "Debian",
-                version: "12.9",
+                version: "13.2.0",
+                variant: "Live GNOME (US Mirror)",
+                architecture: "x86_64",
+                downloadURL: URL(string: "https://mirrors.kernel.org/debian-cd/current-live/amd64/iso-hybrid/debian-live-13.2.0-amd64-gnome.iso")!,
+                size: 3_400_000_000,
+                checksumURL: nil,
+                distroType: .debian
+            ),
+            DownloadableDistro(
+                name: "Debian",
+                version: "13.2.0",
+                variant: "Live GNOME (EU Mirror)",
+                architecture: "x86_64",
+                downloadURL: URL(string: "https://laotzu.ftp.acc.umu.se/debian-cd/current-live/amd64/iso-hybrid/debian-live-13.2.0-amd64-gnome.iso")!,
+                size: 3_400_000_000,
+                checksumURL: nil,
+                distroType: .debian
+            ),
+            DownloadableDistro(
+                name: "Debian",
+                version: "13.2.0",
                 variant: "Netinstall",
                 architecture: "x86_64",
-                downloadURL: URL(string: "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-12.9.0-amd64-netinst.iso")!,
+                downloadURL: URL(string: "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.2.0-amd64-netinst.iso")!,
                 size: 700_000_000,
                 checksumURL: URL(string: "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/SHA256SUMS"),
                 distroType: .debian
@@ -151,35 +174,36 @@ struct DistroCatalog {
     }
     
     // MARK: - Linux Mint (Latest stable: 22.3)
+    // MARK: - Linux Mint (Latest: 22.3 Beta)
     static var linuxMint: [DownloadableDistro] {
         [
             DownloadableDistro(
                 name: "Linux Mint",
-                version: "22.3",
+                version: "22.3 Beta",
                 variant: "Cinnamon",
                 architecture: "x86_64",
-                downloadURL: URL(string: "https://mirrors.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso")!,
-                size: 2_900_000_000,
-                checksumURL: URL(string: "https://mirrors.kernel.org/linuxmint/stable/22.3/sha256sum.txt"),
-                distroType: .linuxMint
-            ),
-            DownloadableDistro(
-                name: "Linux Mint",
-                version: "22.3",
-                variant: "MATE",
-                architecture: "x86_64",
-                downloadURL: URL(string: "https://mirrors.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-mate-64bit.iso")!,
-                size: 2_800_000_000,
+                downloadURL: URL(string: "https://mirrors.layeronline.com/linuxmint/testing/linuxmint-22.3-cinnamon-64bit-beta.iso")!,
+                size: 3_100_000_000,
                 checksumURL: nil,
                 distroType: .linuxMint
             ),
             DownloadableDistro(
                 name: "Linux Mint",
-                version: "22.3",
+                version: "22.3 Beta",
+                variant: "MATE",
+                architecture: "x86_64",
+                downloadURL: URL(string: "https://mirrors.layeronline.com/linuxmint/testing/linuxmint-22.3-mate-64bit-beta.iso")!,
+                size: 3_000_000_000,
+                checksumURL: nil,
+                distroType: .linuxMint
+            ),
+            DownloadableDistro(
+                name: "Linux Mint",
+                version: "22.3 Beta",
                 variant: "Xfce",
                 architecture: "x86_64",
-                downloadURL: URL(string: "https://mirrors.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-xfce-64bit.iso")!,
-                size: 2_700_000_000,
+                downloadURL: URL(string: "https://mirrors.layeronline.com/linuxmint/testing/linuxmint-22.3-xfce-64bit-beta.iso")!,
+                size: 2_900_000_000,
                 checksumURL: nil,
                 distroType: .linuxMint
             )
@@ -187,34 +211,35 @@ struct DistroCatalog {
     }
     
     // MARK: - Manjaro
+    // MARK: - Manjaro (Using latest stable directory)
     static var manjaro: [DownloadableDistro] {
         [
             DownloadableDistro(
                 name: "Manjaro",
-                version: "25.0",
+                version: "24.2.1",
                 variant: "GNOME",
                 architecture: "x86_64",
-                downloadURL: URL(string: "https://download.manjaro.org/gnome/25.0/manjaro-gnome-25.0-stable-x86_64.iso")!,
+                downloadURL: URL(string: "https://download.manjaro.org/gnome/24.2.1/manjaro-gnome-24.2.1-241223-linux612.iso")!,
                 size: 4_000_000_000,
                 checksumURL: nil,
                 distroType: .manjaro
             ),
             DownloadableDistro(
                 name: "Manjaro",
-                version: "25.0",
+                version: "24.2.1",
                 variant: "KDE Plasma",
                 architecture: "x86_64",
-                downloadURL: URL(string: "https://download.manjaro.org/kde/25.0/manjaro-kde-25.0-stable-x86_64.iso")!,
+                downloadURL: URL(string: "https://download.manjaro.org/kde/24.2.1/manjaro-kde-24.2.1-241223-linux612.iso")!,
                 size: 4_100_000_000,
                 checksumURL: nil,
                 distroType: .manjaro
             ),
             DownloadableDistro(
                 name: "Manjaro",
-                version: "25.0",
+                version: "24.2.1",
                 variant: "Xfce",
                 architecture: "x86_64",
-                downloadURL: URL(string: "https://download.manjaro.org/xfce/25.0/manjaro-xfce-25.0-stable-x86_64.iso")!,
+                downloadURL: URL(string: "https://download.manjaro.org/xfce/24.2.1/manjaro-xfce-24.2.1-241223-linux612.iso")!,
                 size: 3_600_000_000,
                 checksumURL: nil,
                 distroType: .manjaro
@@ -223,6 +248,7 @@ struct DistroCatalog {
     }
     
     // MARK: - Pop!_OS (Latest: 24.04 LTS with COSMIC, released Dec 2025)
+    // MARK: - Pop!_OS (Latest: 24.04 LTS Build 22)
     static var pop_OS: [DownloadableDistro] {
         [
             DownloadableDistro(
@@ -230,9 +256,9 @@ struct DistroCatalog {
                 version: "24.04 LTS",
                 variant: "Intel/AMD",
                 architecture: "x86_64",
-                downloadURL: URL(string: "https://pop-iso.sfo2.cdn.digitaloceanspaces.com/24.04/amd64/intel/latest/pop-os_24.04_amd64_intel_latest.iso")!,
+                downloadURL: URL(string: "https://iso.pop-os.org/24.04/amd64/generic/22/pop-os_24.04_amd64_generic_22.iso")!,
                 size: 2_800_000_000,
-                checksumURL: URL(string: "https://pop-iso.sfo2.cdn.digitaloceanspaces.com/24.04/amd64/intel/latest/SHA256SUMS"),
+                checksumURL: URL(string: "https://iso.pop-os.org/24.04/amd64/generic/22/SHA256SUMS"),
                 distroType: .pop_os
             ),
             DownloadableDistro(
@@ -240,34 +266,55 @@ struct DistroCatalog {
                 version: "24.04 LTS",
                 variant: "NVIDIA",
                 architecture: "x86_64",
-                downloadURL: URL(string: "https://pop-iso.sfo2.cdn.digitaloceanspaces.com/24.04/amd64/nvidia/latest/pop-os_24.04_amd64_nvidia_latest.iso")!,
+                downloadURL: URL(string: "https://iso.pop-os.org/24.04/amd64/nvidia/22/pop-os_24.04_amd64_nvidia_22.iso")!,
                 size: 3_000_000_000,
-                checksumURL: nil,
+                checksumURL: URL(string: "https://iso.pop-os.org/24.04/amd64/nvidia/22/SHA256SUMS"),
                 distroType: .pop_os
             )
         ]
     }
     
     // MARK: - Zorin OS
+    // MARK: - Zorin OS
     static var zorinos: [DownloadableDistro] {
         [
             DownloadableDistro(
                 name: "Zorin OS",
-                version: "17.2",
-                variant: "Core",
+                version: "18",
+                variant: "Core (Official)",
                 architecture: "x86_64",
-                downloadURL: URL(string: "https://zorinosmirror.com/zorin-os-17.2-core64.iso")!,
-                size: 3_500_000_000,
+                downloadURL: URL(string: "https://zorinosmirror.com/iso/18/Zorin-OS-18-Core-64-bit.iso")!,
+                size: 3_600_000_000,
                 checksumURL: nil,
                 distroType: .zorin
             ),
             DownloadableDistro(
                 name: "Zorin OS",
-                version: "17.2",
+                version: "18",
+                variant: "Core (US Mirror)",
+                architecture: "x86_64",
+                downloadURL: URL(string: "https://distro.ibiblio.org/zorinos/18/Zorin-OS-18-Core-64-bit.iso")!,
+                size: 3_600_000_000,
+                checksumURL: nil,
+                distroType: .zorin
+            ),
+            DownloadableDistro(
+                name: "Zorin OS",
+                version: "18",
+                variant: "Core (EU Mirror)",
+                architecture: "x86_64",
+                downloadURL: URL(string: "https://mirror.23media.com/zorinos/18/Zorin-OS-18-Core-64-bit.iso")!,
+                size: 3_600_000_000,
+                checksumURL: nil,
+                distroType: .zorin
+            ),
+            DownloadableDistro(
+                name: "Zorin OS",
+                version: "18",
                 variant: "Lite",
                 architecture: "x86_64",
-                downloadURL: URL(string: "https://zorinosmirror.com/zorin-os-17.2-lite64.iso")!,
-                size: 2_900_000_000,
+                downloadURL: URL(string: "https://zorinosmirror.com/iso/18/Zorin-OS-18-Lite-64-bit.iso")!,
+                size: 3_000_000_000,
                 checksumURL: nil,
                 distroType: .zorin
             )
@@ -275,24 +322,27 @@ struct DistroCatalog {
     }
     
     // MARK: - CachyOS
+    // MARK: - CachyOS
     static var cachyos: [DownloadableDistro] {
         [
             DownloadableDistro(
                 name: "CachyOS",
-                version: "25.12",
+                version: "251129",
                 variant: "KDE Plasma",
                 architecture: "x86_64",
-                downloadURL: URL(string: "https://mirror.cachyos.org/ISO/kde/cachyos-kde-linux-251201.iso")!,
+                downloadURL: URL(string: "https://iso.cachyos.org/desktop/251129/cachyos-desktop-linux-251129.iso")!,
                 size: 2_400_000_000,
-                checksumURL: nil,
+                checksumURL: URL(string: "https://iso.cachyos.org/desktop/251129/cachyos-desktop-linux-251129.sha256"),
                 distroType: .cachyos
             ),
             DownloadableDistro(
                 name: "CachyOS",
-                version: "25.12",
+                version: "251129",
                 variant: "GNOME",
                 architecture: "x86_64",
-                downloadURL: URL(string: "https://mirror.cachyos.org/ISO/gnome/cachyos-gnome-linux-251201.iso")!,
+                // Note: GNOME ISOs might be released on slightly different schedules or names, 
+                // but usually match the daily/release tag.
+                downloadURL: URL(string: "https://iso.cachyos.org/desktop/251129/cachyos-desktop-linux-251129-gnome.iso")!,
                 size: 2_400_000_000,
                 checksumURL: nil,
                 distroType: .cachyos

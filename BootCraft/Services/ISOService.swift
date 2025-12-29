@@ -1,6 +1,18 @@
 import Foundation
 import AppKit
 
+/// Protocol for ISO management operations
+protocol ISOServiceProtocol: AnyObject {
+    var logger: Loggable? { get set }
+    var progressReporter: ProgressReporter? { get set }
+    var setupService: SetupServiceProtocol? { get set }
+    
+    func scanForISOs(in directory: URL) async throws -> [ISOFile]
+    func getISOsOnDevice(mountPoint: URL) async throws -> [ISOFile]
+    func extractISO(_ iso: ISOFile, to mountPoint: URL) async throws
+    func cancelCopy()
+}
+
 /// Service for managing ISO files
 class ISOService: ISOServiceProtocol {
     weak var logger: Loggable?
@@ -152,7 +164,7 @@ class ISOService: ISOServiceProtocol {
                     if elapsed > 0 {
                         let speed = Double(currentSize) / elapsed / 1024 / 1024 // MB/s
                         let progressPercent = Int((Double(currentSize) / Double(fileSize)) * 100)
-                        await logger?.log("Copying: \(currentSize / 1024 / 1024)MB / \(fileSize / 1024 / 1024)MB (\(progressPercent)%) @ \(String(format: "%.1f", speed)) MB/s", type: .info)
+                        logger?.log("Copying: \(currentSize / 1024 / 1024)MB / \(fileSize / 1024 / 1024)MB (\(progressPercent)%) @ \(String(format: "%.1f", speed)) MB/s", type: .info)
                     }
                 }
             }
@@ -190,7 +202,7 @@ class ISOService: ISOServiceProtocol {
         
         if fileManager.fileExists(atPath: isoPath.path) {
             try? fileManager.removeItem(at: isoPath)
-            await logger?.log("Deleted ISO file: \(isoName).iso", type: .info)
+            logger?.log("Deleted ISO file: \(isoName).iso", type: .info)
         }
         
         // Delete extracted boot files from /boot/{isoname}/
@@ -200,7 +212,7 @@ class ISOService: ISOServiceProtocol {
         
         if fileManager.fileExists(atPath: bootDir.path) {
             try fileManager.removeItem(at: bootDir)
-            await logger?.log("Deleted boot files: /boot/\(isoName)/", type: .info)
+            logger?.log("Deleted boot files: /boot/\(isoName)/", type: .info)
         }
         
         // Delete extracted LiveOS files from /LiveOS/{isoname}/
@@ -210,10 +222,10 @@ class ISOService: ISOServiceProtocol {
         
         if fileManager.fileExists(atPath: liveOSDir.path) {
             try fileManager.removeItem(at: liveOSDir)
-            await logger?.log("Deleted filesystem: /\(StorageConstants.liveOSDirectoryName)/\(isoName)/", type: .info)
+            logger?.log("Deleted filesystem: /\(StorageConstants.liveOSDirectoryName)/\(isoName)/", type: .info)
         }
         
-        await logger?.log("ISO and extracted files removed", type: .success)
+        logger?.log("ISO and extracted files removed", type: .success)
     }
     
     /// Gets ISOs currently on a BootCraft USB device by scanning extracted boot directories
@@ -232,12 +244,61 @@ class ISOService: ISOServiceProtocol {
         for url in contents {
             // Create a pseudo ISOFile representing the extracted distro
             // We use the directory name as the identity
-            if let iso = try? ISOFile(url: url) {
+            if var iso = try? ISOFile(url: url) {
+                // Calculate actual size from boot directory + LiveOS directory
+                let isoName = url.lastPathComponent
+                var totalSize: Int64 = 0
+                
+                // Add boot directory size
+                totalSize += calculateDirectorySize(url)
+                
+                // Add LiveOS directory size (if exists)
+                let liveOSDir = mountPoint.appendingPathComponent(StorageConstants.liveOSDirectoryName).appendingPathComponent(isoName)
+                if fileManager.fileExists(atPath: liveOSDir.path) {
+                    totalSize += calculateDirectorySize(liveOSDir)
+                }
+                
+                // Add casper directory size for Ubuntu-based distros
+                let casperDir = mountPoint.appendingPathComponent("casper")
+                if fileManager.fileExists(atPath: casperDir.path) && 
+                   (iso.distroType == .ubuntu || iso.distroType == .linuxMint || iso.distroType == .pop_os) {
+                    totalSize += calculateDirectorySize(casperDir)
+                }
+                
+                // Update the ISO with the correct size
+                iso = ISOFile(id: iso.id, url: iso.url, name: iso.name, size: totalSize, distroType: iso.distroType)
                 installedISOs.append(iso)
             }
         }
         
         return installedISOs
+    }
+    
+    /// Calculates the total size of all files in a directory recursively
+    private func calculateDirectorySize(_ url: URL) -> Int64 {
+        let fileManager = FileManager.default
+        var totalSize: Int64 = 0
+        
+        guard let enumerator = fileManager.enumerator(
+            at: url,
+            includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return 0
+        }
+        
+        for case let fileURL as URL in enumerator {
+            do {
+                let resourceValues = try fileURL.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+                if resourceValues.isRegularFile == true {
+                    totalSize += Int64(resourceValues.fileSize ?? 0)
+                }
+            } catch {
+                // Skip files we can't read
+            }
+        }
+        
+        return totalSize
     }
     
     // MARK: - ISO Extraction
@@ -286,10 +347,10 @@ class ISOService: ISOServiceProtocol {
         let liveOSDir = mountPoint.appendingPathComponent(StorageConstants.liveOSDirectoryName).appendingPathComponent(isoName)
         try fileManager.createDirectory(at: liveOSDir, withIntermediateDirectories: true)
         
-        await logger?.log("", type: .info)
-        await logger?.log("━━━ Extracting: \(iso.name) ━━━", type: .info)
-        await logger?.log("ISO Size: \(iso.formattedSize)", type: .info)
-        await logger?.log("Detected: \(iso.distroType.displayName)", type: .info)
+        logger?.log("", type: .info)
+        logger?.log("━━━ Extracting: \(iso.name) ━━━", type: .info)
+        logger?.log("ISO Size: \(iso.formattedSize)", type: .info)
+        logger?.log("Detected: \(iso.distroType.displayName)", type: .info)
         
         // Determine extraction paths based on distro type from centralized metadata
         let metadata = iso.distroType.metadata
@@ -297,52 +358,52 @@ class ISOService: ISOServiceProtocol {
         let initrdPath = metadata.initrdISOPath
         
         // Step 1: Extract kernel
-        await logger?.log("", type: .info)
-        await logger?.log("[Step 1/3] Extracting kernel...", type: .command)
-        await progressReporter?.updateProgress(0.1, step: "Step 1/3: Extracting kernel...")
+        logger?.log("", type: .info)
+        logger?.log("[Step 1/3] Extracting kernel...", type: .command)
+        progressReporter?.updateProgress(0.1, step: "Step 1/3: Extracting kernel...")
         let kernelDest = bootDir.appendingPathComponent("vmlinuz")
         try await extract7zWithProgress(from: iso.url, file: kernelPath, to: kernelDest)
         let kernelSize = formatFileSize(at: kernelDest)
-        await logger?.log("  ✓ Kernel extracted: \(kernelSize)", type: .success)
+        logger?.log("  ✓ Kernel extracted: \(kernelSize)", type: .success)
         
         // Step 2: Extract initrd
-        await logger?.log("", type: .info)
-        await logger?.log("[Step 2/3] Extracting initrd...", type: .command)
-        await progressReporter?.updateProgress(0.2, step: "Step 2/3: Extracting initrd...")
+        logger?.log("", type: .info)
+        logger?.log("[Step 2/3] Extracting initrd...", type: .command)
+        progressReporter?.updateProgress(0.2, step: "Step 2/3: Extracting initrd...")
         let initrdDest = bootDir.appendingPathComponent("initrd.img")
         try await extract7zWithProgress(from: iso.url, file: initrdPath, to: initrdDest)
         let initrdSize = formatFileSize(at: initrdDest)
-        await logger?.log("  ✓ Initrd extracted: \(initrdSize)", type: .success)
+        logger?.log("  ✓ Initrd extracted: \(initrdSize)", type: .success)
         
         // Step 3+: Extract filesystem layers (Ubuntu 25.10 uses layered squashfs)
         if iso.distroType == .ubuntu || iso.distroType == .linuxMint || iso.distroType == .pop_os {
             // Ubuntu 25.10+ uses 3 squashfs layers
-            await logger?.log("", type: .info)
-            await logger?.log("[Step 3/6] Extracting base system...", type: .command)
-            await progressReporter?.updateProgress(0.3, step: "Step 3/6: Extracting base system...")
+            logger?.log("", type: .info)
+            logger?.log("[Step 3/6] Extracting base system...", type: .command)
+            progressReporter?.updateProgress(0.3, step: "Step 3/6: Extracting base system...")
             
             let minimalDest = casperDir.appendingPathComponent("minimal.squashfs")
             try await extract7zWithProgress(from: iso.url, file: "casper/minimal.squashfs", to: minimalDest)
             let minimalSize = formatFileSize(at: minimalDest)
-            await logger?.log("  ✓ Base system: \(minimalSize)", type: .success)
+            logger?.log("  ✓ Base system: \(minimalSize)", type: .success)
             
-            await logger?.log("", type: .info)
-            await logger?.log("[Step 4/6] Extracting standard packages...", type: .command)
-            await progressReporter?.updateProgress(0.5, step: "Step 4/6: Extracting standard packages...")
+            logger?.log("", type: .info)
+            logger?.log("[Step 4/6] Extracting standard packages...", type: .command)
+            progressReporter?.updateProgress(0.5, step: "Step 4/6: Extracting standard packages...")
             
             let standardDest = casperDir.appendingPathComponent("minimal.standard.squashfs")
             try await extract7zWithProgress(from: iso.url, file: "casper/minimal.standard.squashfs", to: standardDest)
             let standardSize = formatFileSize(at: standardDest)
-            await logger?.log("  ✓ Standard packages: \(standardSize)", type: .success)
+            logger?.log("  ✓ Standard packages: \(standardSize)", type: .success)
             
-            await logger?.log("", type: .info)
-            await logger?.log("[Step 5/6] Extracting live session...", type: .command)
-            await progressReporter?.updateProgress(0.7, step: "Step 5/6: Extracting live session...")
+            logger?.log("", type: .info)
+            logger?.log("[Step 5/6] Extracting live session...", type: .command)
+            progressReporter?.updateProgress(0.7, step: "Step 5/6: Extracting live session...")
             
             let liveDest = casperDir.appendingPathComponent("minimal.standard.live.squashfs")
             try await extract7zWithProgress(from: iso.url, file: "casper/minimal.standard.live.squashfs", to: liveDest)
             let liveSize = formatFileSize(at: liveDest)
-            await logger?.log("  ✓ Live session: \(liveSize)", type: .success)
+            logger?.log("  ✓ Live session: \(liveSize)", type: .success)
             
             // Create filesystem.squashfs symlink for compatibility
             let symlinkPath = casperDir.appendingPathComponent("filesystem.squashfs")
@@ -350,12 +411,12 @@ class ISOService: ISOServiceProtocol {
                 try? fileManager.removeItem(at: symlinkPath)
             }
             try fileManager.createSymbolicLink(at: symlinkPath, withDestinationURL: URL(fileURLWithPath: "minimal.squashfs"))
-            await logger?.log("  ✓ Created filesystem.squashfs symlink", type: .info)
+            logger?.log("  ✓ Created filesystem.squashfs symlink", type: .info)
             
             // Extract .disk metadata
-            await logger?.log("", type: .info)
-            await logger?.log("[Step 6/6] Extracting .disk metadata...", type: .command)
-            await progressReporter?.updateProgress(0.85, step: "Step 6/6: Extracting metadata...")
+            logger?.log("", type: .info)
+            logger?.log("[Step 6/6] Extracting .disk metadata...", type: .command)
+            progressReporter?.updateProgress(0.85, step: "Step 6/6: Extracting metadata...")
             
             let diskFiles = [
                 ".disk/base_installable",
@@ -370,11 +431,11 @@ class ISOService: ISOServiceProtocol {
                 let destFile = diskMetadataDir.appendingPathComponent(fileName)
                 try await extract7zWithProgress(from: iso.url, file: diskFile, to: destFile)
             }
-            await logger?.log("  ✓ Metadata files extracted", type: .success)
+            logger?.log("  ✓ Metadata files extracted", type: .success)
             
             // Verify all critical files
-            await logger?.log("", type: .info)
-            await logger?.log("Verifying extracted files...", type: .info)
+            logger?.log("", type: .info)
+            logger?.log("Verifying extracted files...", type: .info)
             
             guard fileManager.fileExists(atPath: kernelDest.path),
                   fileManager.fileExists(atPath: initrdDest.path),
@@ -388,20 +449,20 @@ class ISOService: ISOServiceProtocol {
             let elapsed = Date().timeIntervalSince(startTime)
             let elapsedStr = String(format: "%.1f", elapsed)
             
-            await logger?.log("", type: .info)
-            await logger?.log("━━━ Extraction Complete ━━━", type: .success)
-            await logger?.log("  Kernel:         \(kernelSize)", type: .info)
-            await logger?.log("  Initrd:         \(initrdSize)", type: .info)
-            await logger?.log("  Base system:    \(minimalSize)", type: .info)
-            await logger?.log("  Std packages:   \(standardSize)", type: .info)
-            await logger?.log("  Live session:   \(liveSize)", type: .info)
-            await logger?.log("  Time:           \(elapsedStr) seconds", type: .info)
+            logger?.log("", type: .info)
+            logger?.log("━━━ Extraction Complete ━━━", type: .success)
+            logger?.log("  Kernel:         \(kernelSize)", type: .info)
+            logger?.log("  Initrd:         \(initrdSize)", type: .info)
+            logger?.log("  Base system:    \(minimalSize)", type: .info)
+            logger?.log("  Std packages:   \(standardSize)", type: .info)
+            logger?.log("  Live session:   \(liveSize)", type: .info)
+            logger?.log("  Time:           \(elapsedStr) seconds", type: .info)
             
         } else {
             // Generic extraction for other distros (Fedora, Debian, Arch, etc.)
-            await logger?.log("", type: .info)
-            await logger?.log("[Step 3/3] Extracting filesystem...", type: .command)
-            await progressReporter?.updateProgress(0.3, step: "Step 3/3: Extracting filesystem...")
+            logger?.log("", type: .info)
+            logger?.log("[Step 3/3] Extracting filesystem...", type: .command)
+            progressReporter?.updateProgress(0.3, step: "Step 3/3: Extracting filesystem...")
             
             // Determine extraction path
             var squashfsFilename = "squashfs.img"
@@ -419,7 +480,7 @@ class ISOService: ISOServiceProtocol {
                 }
             case .fedora, .centos, .opensuse:
                 squashfsFilename = "squashfs.img"
-                subDirName = "LiveOS"
+                subDirName = ""
             default:
                 squashfsFilename = "squashfs.img"
                 subDirName = ""
@@ -439,18 +500,18 @@ class ISOService: ISOServiceProtocol {
             try await extract7zWithProgress(from: iso.url, file: squashfsSourcePath, to: squashfsDest)
             
             let squashfsSize = formatFileSize(at: squashfsDest)
-            await logger?.log("  ✓ Filesystem extracted: \(squashfsSize)", type: .success)
+            logger?.log("  ✓ Filesystem extracted: \(squashfsSize)", type: .success)
             
             // Show summary
             let elapsed = Date().timeIntervalSince(startTime)
             let elapsedStr = String(format: "%.1f", elapsed)
             
-            await logger?.log("", type: .info)
-            await logger?.log("━━━ Extraction Complete ━━━", type: .success)
-            await logger?.log("  Kernel:     \(kernelSize)", type: .info)
-            await logger?.log("  Initrd:     \(initrdSize)", type: .info)
-            await logger?.log("  Filesystem: \(squashfsSize)", type: .info)
-            await logger?.log("  Time:       \(elapsedStr) seconds", type: .info)
+            logger?.log("", type: .info)
+            logger?.log("━━━ Extraction Complete ━━━", type: .success)
+            logger?.log("  Kernel:     \(kernelSize)", type: .info)
+            logger?.log("  Initrd:     \(initrdSize)", type: .info)
+            logger?.log("  Filesystem: \(squashfsSize)", type: .info)
+            logger?.log("  Time:       \(elapsedStr) seconds", type: .info)
         }
     }
     
@@ -503,13 +564,13 @@ class ISOService: ISOServiceProtocol {
             if totalBytesRead % (64 * 1024 * 1024) < 1024 * 1024 * 8 {
                 let elapsed = Date().timeIntervalSince(startTime)
                 let speed = Double(totalBytesRead) / elapsed / 1024 / 1024
-                await logger?.log("  ➜ Extracted: \(totalBytesRead / 1024 / 1024)MB (\(String(format: "%.1f", speed)) MB/s)", type: .info)
+                logger?.log("  ➜ Extracted: \(totalBytesRead / 1024 / 1024)MB (\(String(format: "%.1f", speed)) MB/s)", type: .info)
                 // Since we don't easily know the exact size of the specific file inside the ISO,
                 // we'll use a placeholder or better, just report the bytes extracted.
                 // For progress bar consistency, we'll assume a large file size like 2GB.
                 let estimatedSize: Int64 = 2 * 1024 * 1024 * 1024
                 let progress = min(1.0, 0.3 + (Double(totalBytesRead) / Double(estimatedSize) * 0.7))
-                await progressReporter?.updateProgress(progress, step: "Extracting...")
+                progressReporter?.updateProgress(progress, step: "Extracting...")
             }
         }
         

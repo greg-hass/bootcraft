@@ -1,5 +1,12 @@
 import Foundation
 
+/// Protocol for environment validation and tool discovery
+protocol SetupServiceProtocol: AnyObject {
+    var logger: Loggable? { get set }
+    func validateEnvironment() async throws
+    func path(for binary: String) -> String?
+}
+
 /// Service responsible for validating the environment and finding/installing required binary tools
 class SetupService: SetupServiceProtocol {
     weak var logger: Loggable?
@@ -47,21 +54,21 @@ class SetupService: SetupServiceProtocol {
     
     /// Validates that all required tools are present, attempting installation if possible
     func validateEnvironment() async throws {
-        await logger?.log("Validating environment and tools...", type: .info)
+        logger?.log("Validating environment and tools...", type: .info)
         
         // 1. Check for 7z (p7zip)
         if path(for: StorageConstants.Binaries.sevenZip) == nil {
-            await logger?.log("7z not found. Attempting to install p7zip...", type: .warning)
+            logger?.log("7z not found. Attempting to install p7zip...", type: .warning)
             try await installPackage(Packages.p7zip)
         }
         
         // 2. Check for mke2fs/debugfs (e2fsprogs)
         if path(for: StorageConstants.Binaries.mke2fs) == nil {
-            await logger?.log("e2fsprogs not found. Attempting to install...", type: .warning)
+            logger?.log("e2fsprogs not found. Attempting to install...", type: .warning)
             try await installPackage(Packages.e2fsprogs)
         }
         
-        await logger?.log("Environment validation complete.", type: .success)
+        logger?.log("Environment validation complete.", type: .success)
     }
     
     /// Installs a package via Homebrew
@@ -70,7 +77,7 @@ class SetupService: SetupServiceProtocol {
             throw SetupError.homebrewMissing
         }
         
-        await logger?.log("Installing \(package) via Homebrew...", type: .command)
+        logger?.log("Installing \(package) via Homebrew...", type: .command)
         
         let process = Process()
         process.executableURL = URL(fileURLWithPath: brew)
@@ -95,7 +102,7 @@ class SetupService: SetupServiceProtocol {
              // Some packages have different binary names than package names
         }
         
-        await logger?.log("\(package) installed successfully!", type: .success)
+        logger?.log("\(package) installed successfully!", type: .success)
     }
 }
 

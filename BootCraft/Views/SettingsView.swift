@@ -86,28 +86,92 @@ struct AdvancedSettingsTab: View {
 /// About tab
 struct AboutTab: View {
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "externaldrive.fill.badge.plus")
-                .font(.system(size: 64))
-                .foregroundStyle(Color.accentColor)
+        Form {
+            Section {
+                HStack(spacing: 12) {
+                    // App Icon with proper clipping to remove white corners
+                    if let appIcon = NSImage(named: "AppIcon") {
+                        Image(nsImage: appIcon)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(width: 48, height: 48)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    } else {
+                        Image(systemName: "externaldrive.fill.badge.plus")
+                            .font(.system(size: 32))
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 48, height: 48)
+                    }
+                    
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("BootCraft")
+                            .font(.title2)
+                            .fontWeight(.semibold)
+                        Text("Version 1.0")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    
+                    Spacer()
+                }
+            }
             
-            Text("BootCraft")
-                .font(.title)
-                .fontWeight(.bold)
+            Section("About") {
+                Text("Multi-boot USB creator for macOS")
+                    .foregroundStyle(.secondary)
+                
+                LabeledContent("Developer", value: "BootCraft Team")
+                LabeledContent("Website", value: "github.com/bootcraft")
+            }
             
-            Text("Version 1.0.0")
-                .foregroundStyle(.secondary)
-            
-            Text("Multi-boot USB creator for macOS")
-                .foregroundStyle(.secondary)
-            
-            Spacer()
-            
-            Text("© 2024 BootCraft")
-                .font(.caption)
-                .foregroundStyle(.tertiary)
+            Section {
+                NavigationLink(destination: AcknowledgementsView()) {
+                    Text("Acknowledgements")
+                }
+            }
         }
-        .padding()
+        .formStyle(.grouped)
+    }
+}
+
+/// Acknowledgements view
+struct AcknowledgementsView: View {
+    var body: some View {
+        Form {
+            Section("Open Source Libraries") {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("GRUB Bootloader")
+                        .fontWeight(.medium)
+                    Text("GNU General Public License v3")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("7-Zip / p7zip")
+                        .fontWeight(.medium)
+                    Text("LGPL License")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("e2fsprogs")
+                        .fontWeight(.medium)
+                    Text("GNU General Public License")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            
+            Section("Distribution Logos") {
+                Text("All distribution logos are trademarks of their respective owners and are used for identification purposes only.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Acknowledgements")
     }
 }
 

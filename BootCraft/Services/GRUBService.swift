@@ -1,5 +1,13 @@
 import Foundation
 
+/// Protocol for GRUB configuration management
+protocol GRUBServiceProtocol: AnyObject {
+    var logger: Loggable? { get set }
+    func installGRUB(to mountPoint: URL) async throws
+    func writeGRUBConfig(to mountPoint: URL, isos: [ISOFile], config: BootCraftConfiguration) async throws
+    func updateGRUBConfig(for mountPoint: URL, config: BootCraftConfiguration) async throws
+}
+
 /// Service for installing and configuring GRUB bootloader
 class GRUBService: GRUBServiceProtocol {
     weak var logger: Loggable?
@@ -10,30 +18,30 @@ class GRUBService: GRUBServiceProtocol {
     /// Note: The bootloader (BOOTX64.EFI) is already installed via the pre-built EFI image
     /// - Parameter mountPoint: Mount point of the DATA partition (e.g., /Volumes/BOOTCRAFT)
     func installGRUB(to mountPoint: URL) async throws {
-        await logger?.log("Initializing GRUB configuration at \(mountPoint.path)...", type: .info)
+        logger?.log("Initializing GRUB configuration at \(mountPoint.path)...", type: .info)
         let fileManager = FileManager.default
 
         // Create ISO directory on the data partition
-        await logger?.log("Creating /\(BootCraftConfiguration.isoDirectoryName) directory...", type: .command)
+        logger?.log("Creating /\(BootCraftConfiguration.isoDirectoryName) directory...", type: .command)
         let isoDir = mountPoint.appendingPathComponent(BootCraftConfiguration.isoDirectoryName)
         try fileManager.createDirectory(at: isoDir, withIntermediateDirectories: true)
 
         // Create GRUB directory structure on data partition (for grub.cfg)
-        await logger?.log("Creating GRUB directory structure...", type: .command)
+        logger?.log("Creating GRUB directory structure...", type: .command)
         let grubDir = mountPoint.appendingPathComponent(StorageConstants.bootDirectoryName).appendingPathComponent("grub")
         try fileManager.createDirectory(at: grubDir, withIntermediateDirectories: true)
 
         // Copy bundled GRUB files (theme, background)
-        await logger?.log("Searching for ISO files and updating GRUB menu...", type: .info)
+        logger?.log("Searching for ISO files and updating GRUB menu...", type: .info)
         try await copyBundledGRUBFiles(to: grubDir)
 
         // Create initial grub.cfg on data partition
-        await logger?.log("Generating boot configuration...", type: .command)
+        logger?.log("Generating boot configuration...", type: .command)
         let configURL = grubDir.appendingPathComponent(BootCraftConfiguration.grubConfigFilename)
         let initialConfig = generateGRUBConfig(for: [], config: BootCraftConfiguration())
         try initialConfig.write(to: configURL, atomically: true, encoding: .utf8)
 
-        await logger?.log("GRUB configuration complete!", type: .success)
+        logger?.log("GRUB configuration complete!", type: .success)
     }
 
     /// Finds the EFI partition for the given data partition mount point
@@ -58,13 +66,13 @@ class GRUBService: GRUBServiceProtocol {
 
         // Extract the base disk (e.g., disk18s2 -> disk18)
         let baseDisk = deviceId.replacingOccurrences(of: #"s\d+$"#, with: "", options: .regularExpression)
-        await logger?.log("Base disk: \(baseDisk)", type: .info)
+        logger?.log("Base disk: \(baseDisk)", type: .info)
 
         // The EFI partition should be mounted at /Volumes/EFI (created by our format command)
         // Check if it's already mounted
         let efiMountPath = URL(fileURLWithPath: "/Volumes/EFI")
         if FileManager.default.fileExists(atPath: efiMountPath.path) {
-            await logger?.log("EFI partition found at /Volumes/EFI", type: .success)
+            logger?.log("EFI partition found at /Volumes/EFI", type: .success)
             return efiMountPath
         }
 
@@ -106,7 +114,7 @@ class GRUBService: GRUBServiceProtocol {
         }
 
         // Mount the EFI partition
-        await logger?.log("Mounting EFI partition \(efiPartition)...", type: .command)
+        logger?.log("Mounting EFI partition \(efiPartition)...", type: .command)
         let mountTask = Process()
         mountTask.executableURL = URL(fileURLWithPath: "/usr/sbin/diskutil")
         mountTask.arguments = ["mount", efiPartition]
@@ -135,7 +143,7 @@ class GRUBService: GRUBServiceProtocol {
             throw GRUBError.installationFailed(reason: "EFI partition failed to mount")
         }
 
-        await logger?.log("EFI partition mounted at: \(mountPointStr)", type: .success)
+        logger?.log("EFI partition mounted at: \(mountPointStr)", type: .success)
         return URL(fileURLWithPath: mountPointStr)
     }
 
@@ -200,7 +208,7 @@ class GRUBService: GRUBServiceProtocol {
             throw GRUBError.installationFailed(reason: "grub-mkstandalone failed: \(errorMsg)")
         }
 
-        await logger?.log("BOOTX64.EFI created successfully", type: .success)
+        logger?.log("BOOTX64.EFI created successfully", type: .success)
     }
     
     /// Copies bundled GRUB files to the USB device
@@ -415,7 +423,7 @@ class GRUBService: GRUBServiceProtocol {
         let configURL = grubDir.appendingPathComponent(BootCraftConfiguration.grubConfigFilename)
 
         try configContent.write(to: configURL, atomically: true, encoding: .utf8)
-        await logger?.log("GRUB configuration updated successfully", type: .success)
+        logger?.log("GRUB configuration updated successfully", type: .success)
     }
 
     /// Updates the GRUB configuration with current ISOs on the device
@@ -427,10 +435,10 @@ class GRUBService: GRUBServiceProtocol {
 
     /// Reinstalls just the BOOTX64.EFI bootloader
     func reinstallBootloader(for mountPoint: URL) async throws {
-        await logger?.log("Reinstalling UEFI bootloader...", type: .info)
+        logger?.log("Reinstalling UEFI bootloader...", type: .info)
         let efiMountPoint = try await findEFIPartition(for: mountPoint)
         try await installEFIBootloader(to: efiMountPoint)
-        await logger?.log("Bootloader reinstalled successfully!", type: .success)
+        logger?.log("Bootloader reinstalled successfully!", type: .success)
     }
 }
 

@@ -1,30 +1,65 @@
 # ULTRATHINK_AUDIT.md
 
-Read and strictly follow ULTRATHINK_PROTOCOL.md
-
 ULTRATHINK AUDIT
 
-Scope: Entire Swift/iOS/macOS project
+Read and strictly follow `ULTRATHINK_PROTOCOL.md`.
 
-Focus:
+## Objective
+Perform a **full-project audit** of a Swift iOS/macOS codebase and produce an **evidence-based, prioritized** improvement plan.
 
-- Project structure, module boundaries, dependencies
-- Build & CI/CD workflow efficiency
-- Testing coverage and gaps
-- Redundant code, dead files, unused assets
-- Performance bottlenecks across the project
-- Maintainability, readability, coding standards
-- Scalability for future features
+## Scope
+Entire repository: all targets, modules, packages, tests, scripts, CI configs, and assets.
 
-Output format:
+## Output
+Create a markdown file named:
 
-1. Folder & Module Structure
-2. Workflow & CI/CD Gaps
-3. Redundant/Dead Code
-4. Performance Hotspots
-5. Maintainability & Scalability
-6. Recommendations & Refactor Plan
+`ULTRATHINK_AUDIT_RESULTS.md`
 
-Provide exhaustive, actionable, and multi-dimensional feedback with rationale for every finding.
+---
 
-Save results to ULTRATHINK_AUDIT_RESULTS.md
+## REQUIRED OUTPUT FORMAT
+
+### 1. Folder & Module Structure
+- Current structure map
+- Module boundaries and dependency analysis
+- Structural violations
+- Proposed target structure
+
+### 2. Workflow & CI/CD Gaps
+- Current pipeline
+- Bottlenecks and gaps
+- Missing safeguards
+- Recommended minimum and ideal CI
+
+### 3. Redundant / Dead Code
+- Dead files and code
+- Duplicate utilities
+- Unused assets and localizations
+
+### 4. Performance Hotspots
+- CPU, memory, UI-thread risks
+- SwiftUI and concurrency pitfalls
+- Instrumentation plan
+
+### 5. Maintainability & Scalability
+- Coding standards
+- Testability
+- Architecture risks
+
+### 6. Recommendations & Refactor Plan
+- Top actions by ROI
+- Phased execution plan
+- Do-not-do list
+
+---
+
+## REQUIRED TABLES
+
+### Findings
+| ID | Area | Priority | Effort | Impact | Evidence | Fix |
+
+### Dependency Issues
+| From | To | Type | Problem | Fix |
+
+### Test Gaps
+| Area | Coverage | Risk | Proposed Tests |
